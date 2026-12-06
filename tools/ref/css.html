@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CSS Refference</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --text: #1c2233; --muted: #5d667d; --line: #d9deea; --btn: #e8ecf5;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  }
+  :root[data-theme="dark"] { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  p { margin: 0.25rem 0; color: var(--muted); }
+  a { color: inherit; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.5rem; scroll-margin-top: 4.5rem; }
+  .path { font: 13px ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  select, input, textarea { width: 100%; box-sizing: border-box; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  textarea { min-height: 5rem; resize: vertical; }
+  button { font: inherit; background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+  .info { display: grid; gap: 0.5rem; }
+  .type { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .msg { color: var(--muted); font-size: 0.85rem; }
+  .note-row { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; min-width: 0; }
+  .jump { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+  .crumbs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem 0.75rem; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--surface); z-index: 10; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CSS playground</h1>
+    <p>Pick a type of CSS thing, then drill down. Add notes at any level and save them to this browser’s local storage. Support and value info is read live from your browser.</p>
+  </header>
+  <div id="crumbs" class="card crumbs"></div>
+  <div id="levels" style="display:grid;gap:1rem"></div>
+  <section class="card">
+    <h2>Saved notes</h2>
+    <div id="index"></div>
+  </section>
+</main>
+<script>
+const NOTES_KEY = 'cssplay:notes';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { notes = {}; }
+function persist() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const clip = (s, n = 400) => (s.length > n ? s.slice(0, n) + '…' : s);
+const words = (s) => s.trim().split(/\s+/);
+const ok = (fn) => { try { return fn(); } catch (e) { return false; } };
+const supports = (p, v) => ok(() => CSS.supports(p, v));
+const selOk = (s) => ok(() => CSS.supports('selector(' + s + ')'));
+const bare = (s) => s.replace(/\(.*\)/, '').replace(/^[:@<]+|>$/g, '');
+const disp = (s) => s.replace(/\(.*\)/, '()');
+
+/* ---------- curated summaries for the small closed sets; everything else is asked of Claude on selection, then cached ---------- */
+const DOCS = Object.fromEntries(`
+inherit|Takes the value from the parent element.
+initial|Resets the property to its default value.
+unset|Acts like inherit for inherited properties and initial for the rest.
+revert|Rolls back to the value from the previous cascade origin, such as the browser’s default styles.
+revert-layer|Rolls back to the value from the previous cascade layer.
+@charset|Declares the character encoding of the stylesheet. It must come first.
+@color-profile|Defines a custom color profile for use with the color() function.
+@container|Applies styles based on the size or style of a containing element.
+@counter-style|Defines a custom style for list counters.
+@font-face|Defines a custom font and where to load it from.
+@font-feature-values|Names OpenType font features for use with font-variant-alternates.
+@font-palette-values|Customizes the colors of a color font’s palette.
+@import|Loads another stylesheet into this one.
+@keyframes|Defines the steps of a CSS animation.
+@layer|Declares cascade layers to control which styles win.
+@media|Applies styles when a media query matches, such as a screen width.
+@namespace|Declares an XML namespace for use in selectors.
+@page|Sets styles for printed pages, like margins.
+@position-try|Defines a fallback position for anchor-positioned elements.
+@property|Registers a custom property with a type, default value and inheritance.
+@scope|Limits styles to a section of the DOM, with a root and an optional lower boundary.
+@starting-style|Sets the styles an element transitions from when it first appears.
+@supports|Applies styles only if the browser supports a given feature.
+@view-transition|Opts a page into cross-document view transitions.
+Type selector (div)|Matches elements by tag name.
+Class selector (.box)|Matches elements that have the class.
+ID selector (#main)|Matches the element with that id.
+Universal selector (*)|Matches every element.
+Attribute selector ([attr])|Matches elements that have the attribute.
+Attribute value selectors (=, ~=, ^=, $=, *=)|Match an attribute by exact value, whole word, prefix, suffix or substring.
+Descendant combinator (space)|Matches elements inside another element at any depth.
+Child combinator (>)|Matches direct children only.
+Next-sibling combinator (+)|Matches the element right after another one.
+Subsequent-sibling combinator (~)|Matches every later sibling of an element.
+Nesting selector (&)|Refers to the parent rule’s selector inside nested CSS.
+Selector list (,)|Applies one rule to several selectors.
+Namespace separator|Separates a namespace prefix from a name, written with a single pipe.
+Column combinator|Matches cells in a table column, written with two pipes.
+`.trim().split('\n').map((l) => { const i = l.indexOf('|'); return [l.slice(0, i), l.slice(i + 1)]; }));
+
+const SUM_KEY = 'cssplay:summaries';
+let sums = {};
+try { sums = JSON.parse(localStorage.getItem(SUM_KEY)) || {}; } catch (e) { sums = {}; }
+let samplePromise = null;
+let sampleBlocked = false;
+const getSample = () => (samplePromise ||= (window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null)).catch(() => null));
+async function loadSummary(box, key, prompt, fallback) {
+  const show = (text, quiet) => { box.className = quiet ? 'msg' : ''; box.textContent = text; box.dataset.ready = '1'; };
+  if (sums[key]) return show(sums[key]);
+  if (sampleBlocked) return show(fallback, true);
+  box.className = 'msg';
+  box.textContent = 'Writing a summary…';
+  try {
+    const sample = await getSample();
+    if (!sample) return show(fallback, true);
+    const r = await sample(prompt, { modelTier: 'quick' });
+    const text = clip(String((r && r.text) || '').trim().replace(/\s+/g, ' '), 400);
+    if (!text) throw new Error('empty');
+    sums[key] = text;
+    try { localStorage.setItem(SUM_KEY, JSON.stringify(sums)); } catch (e) { /* ignore */ }
+    show(text);
+  } catch (e) {
+    if (e && (e.code === 'rate_limited' || e.code === 'not_granted')) sampleBlocked = true;
+    show(fallback, true);
+  }
+}
+
+/* ---------- data ---------- */
+const root = document.documentElement;
+const LONGHANDS = new Set();
+const PROBES = [['length', '1px'], ['percentage', '1%'], ['number', '1'], ['color', 'red'], ['angle', '1deg'], ['time', '1s'], ['url', 'url(x)'], ['string', '"x"']];
+const KEYWORDS = words(`auto none normal block inline inline-block flex inline-flex grid inline-grid contents flow-root table list-item hidden visible collapse scroll clip ellipsis static relative absolute fixed sticky left right top bottom center start end flex-start flex-end self-start self-end space-between space-around space-evenly stretch baseline nowrap wrap wrap-reverse row row-reverse column column-reverse bold bolder lighter italic oblique underline overline line-through solid dashed dotted double groove ridge inset outset thin medium thick transparent currentcolor cover contain repeat no-repeat repeat-x repeat-y round space fill min-content max-content fit-content pointer default text move grab grabbing not-allowed help wait crosshair zoom-in zoom-out capitalize uppercase lowercase break-word anywhere pre pre-wrap pre-line balance justify smooth ease ease-in ease-out ease-in-out linear infinite alternate forwards backwards both running paused small large x-small x-large xx-large smaller larger sans-serif serif monospace cursive system-ui all manual mandatory proximity`);
+const AT_RULES = '@charset @color-profile @container @counter-style @font-face @font-feature-values @font-palette-values @import @keyframes @layer @media @namespace @page @position-try @property @scope @starting-style @supports @view-transition';
+const PSEUDO_CLASSES = ':active :any-link :autofill :checked :default :defined :dir(ltr) :disabled :empty :enabled :first-child :first-of-type :focus :focus-visible :focus-within :fullscreen :has(a) :host :host(a) :host-context(a) :hover :in-range :indeterminate :invalid :is(a) :lang(en) :last-child :last-of-type :link :modal :not(a) :nth-child(2) :nth-last-child(2) :nth-last-of-type(2) :nth-of-type(2) :only-child :only-of-type :optional :out-of-range :paused :picture-in-picture :placeholder-shown :playing :popover-open :read-only :read-write :required :root :scope :state(x) :target :user-invalid :user-valid :valid :visited :where(a)';
+const PSEUDO_ELEMENTS = '::after ::backdrop ::before ::cue ::details-content ::file-selector-button ::first-letter ::first-line ::grammar-error ::highlight(x) ::marker ::part(x) ::picker(select) ::placeholder ::scroll-marker ::selection ::slotted(x) ::spelling-error ::target-text ::view-transition ::view-transition-group(x) ::view-transition-image-pair(x) ::view-transition-new(x) ::view-transition-old(x)';
+const SELECTORS = [['Type selector (div)', 'type selector'], ['Class selector (.box)', 'class selector'], ['ID selector (#main)', 'id selector'], ['Universal selector (*)', 'universal selector'], ['Attribute selector ([attr])', 'attribute selectors'], ['Attribute value selectors (=, ~=, ^=, $=, *=)', 'attribute selectors'], ['Descendant combinator (space)', 'descendant combinator'], ['Child combinator (>)', 'child combinator'], ['Next-sibling combinator (+)', 'next-sibling combinator'], ['Subsequent-sibling combinator (~)', 'subsequent-sibling combinator'], ['Nesting selector (&)', 'nesting selector'], ['Selector list (,)', 'selector list'], ['Namespace separator', 'namespace separator'], ['Column combinator', 'column combinator']];
+const FUNCS = 'abs() acos() anchor() anchor-size() asin() atan() atan2() attr() blur() brightness() calc() circle() clamp() color() color-mix() conic-gradient() contrast() cos() counter() counters() cubic-bezier() drop-shadow() ellipse() env() exp() fit-content() grayscale() hsl() hue-rotate() hwb() hypot() image-set() inset() invert() lab() lch() light-dark() linear() linear-gradient() log() matrix() matrix3d() max() min() minmax() mod() oklab() oklch() opacity() path() perspective() polygon() pow() radial-gradient() rect() rem() repeat() repeating-conic-gradient() repeating-linear-gradient() repeating-radial-gradient() rgb() rgba() rotate() rotate3d() rotateX() rotateY() rotateZ() round() saturate() scale() scale3d() scaleX() scaleY() scaleZ() scroll() sepia() sign() sin() skew() skewX() skewY() sqrt() steps() tan() translate() translate3d() translateX() translateY() translateZ() url() var() view()';
+const UNITS = 'px em rem % ex ch cap ic lh rlh vw vh vmin vmax vi vb svw svh lvw lvh dvw dvh cqw cqh cqi cqb cqmin cqmax cm mm Q in pt pc deg grad rad turn s ms Hz kHz dpi dpcm dppx x fr';
+const TYPES = '<length> <percentage> <length-percentage> <number> <integer> <ratio> <color> <alpha-value> <hue> <angle> <time> <frequency> <resolution> <flex> <string> <url> <custom-ident> <dashed-ident> <image> <gradient> <position> <easing-function> <basic-shape> <transform-function> <filter-function> <blend-mode> <shape-box>';
+
+function propertyItems() {
+  const cs = getComputedStyle(root);
+  const names = new Set();
+  for (let i = 0; i < cs.length; i++) { LONGHANDS.add(cs[i]); names.add(cs[i]); }
+  for (const k in root.style) {
+    if (/^\d/.test(k)) continue;
+    let n = k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+    if (/^(webkit|moz|ms)-/.test(n)) n = '-' + n;
+    names.add(n);
+  }
+  const list = [...names].filter((n) => !n.startsWith('--') && supports(n, 'initial')).sort();
+  const prefixOf = (n) => (n.startsWith('-') ? '-' + n.split('-')[1] + '-' : n.split('-')[0]);
+  const counts = {};
+  list.forEach((n) => { counts[prefixOf(n)] = (counts[prefixOf(n)] || 0) + 1; });
+  return list.map((n) => ({ name: n, sup: true, group: counts[prefixOf(n)] > 1 ? prefixOf(n) : 'other' }));
+}
+const valueItems = (prop) => KEYWORDS.filter((k) => supports(prop, k)).map((k) => ({ name: k, sup: true }));
+function unitOk(u) {
+  const hit = ['width', 'rotate', 'transition-duration', 'grid-template-columns'].some((p) => supports(p, '1' + u));
+  return hit || ok(() => matchMedia('(min-resolution: 1' + u + ')').media !== 'not all') || undefined;
+}
+const mk = (str, word) => words(str).map((raw) => ({ name: disp(raw), raw, q: bare(raw) + ' ' + word }));
+
+const CATS = {
+  'Properties': { single: 'Property', blurb: 'Declarations such as color: red. Grouped by name prefix; the third dropdown lists keyword values each property accepts in your browser.', items: propertyItems },
+  'At-rules': { single: 'At-rule', blurb: 'Statements starting with @ that control how CSS is applied, like @media and @keyframes.', items: () => mk(AT_RULES, 'at-rule') },
+  'Pseudo-classes': { single: 'Pseudo-class', blurb: 'Selectors like :hover that match an element by its state or position.', items: () => mk(PSEUDO_CLASSES, 'pseudo-class').map((i) => ({ ...i, sup: selOk(i.raw) })) },
+  'Pseudo-elements': { single: 'Pseudo-element', blurb: 'Selectors like ::before that target a part of an element.', items: () => mk(PSEUDO_ELEMENTS, 'pseudo-element').map((i) => ({ ...i, sup: selOk(i.raw) })) },
+  'Selectors and combinators': { single: 'Selector', blurb: 'The basic ways to pick elements and relate them to each other.', items: () => SELECTORS.map(([name, q]) => ({ name, q })) },
+  'Functions': { single: 'Function', blurb: 'Value functions such as calc(), var() and rgb().', items: () => mk(FUNCS, 'function') },
+  'Units': { single: 'Unit', blurb: 'Lengths, angles, times and other units that follow a number.', items: () => words(UNITS).map((u) => ({ name: u, q: u + ' CSS unit', sup: unitOk(u) })) },
+  'Data types': { single: 'Data type', blurb: 'The kinds of values a property can accept, written like <length>.', items: () => mk(TYPES, 'CSS data type') },
+  'Global keywords': { single: 'Global keyword', blurb: 'Keywords accepted by every property.', items: () => words('inherit initial unset revert revert-layer').map((n) => ({ name: n, q: n + ' CSS', sup: true })) },
+};
+const cache = {};
+function itemsFor(path) {
+  if (!path.length) return Object.keys(CATS).map((name) => ({ name }));
+  if (path.length === 1) return (cache[path[0]] ||= CATS[path[0]].items());
+  if (path.length === 2 && path[0] === 'Properties') return valueItems(path[1]);
+  return null;
+}
+
+/* ---------- details, links, notes ---------- */
+function describe(path, item) {
+  const [cat, name, value] = path;
+  if (path.length === 1) return [CATS[cat].blurb, itemsFor(path).length + ' entries'];
+  if (path.length === 3) return ['Keyword value for ' + name, `CSS.supports('${name}', '${value}') → true`];
+  const lines = [CATS[cat].single + (item.sup === true ? '  ·  supported in this browser' : item.sup === false ? '  ·  not supported in this browser' : '')];
+  if (cat === 'Properties') {
+    lines[0] = 'Property  ·  ' + (LONGHANDS.has(name) ? 'longhand' : 'shorthand');
+    const v = getComputedStyle(root).getPropertyValue(name);
+    if (v) lines.push('Computed on <html> here: ' + clip(v, 120));
+    const acc = PROBES.filter(([, p]) => supports(name, p)).map(([n]) => n);
+    lines.push('Accepts: ' + (acc.length ? acc.join(', ') : 'keywords only'));
+    const n = valueItems(name).length;
+    lines.push(n ? n + ' keyword values accepted (next dropdown)' : 'No common keyword values found');
+  }
+  return lines;
+}
+function linksFor(path, item) {
+  const s = (q) => 'https://developer.mozilla.org/en-US/search?q=' + encodeURIComponent(q);
+  const [cat, name, value] = path;
+  if (path.length === 1) return { search: s('CSS ' + cat.toLowerCase()) };
+  if (path.length === 3) return { search: s(value + ' ' + name) };
+  const direct = cat === 'Properties' && !name.startsWith('-') ? 'https://developer.mozilla.org/en-US/docs/Web/CSS/' + name : '';
+  return { direct, search: s(cat === 'Properties' ? name : item.q) };
+}
+function noteBox(path, block) {
+  const key = path.join('|');
+  const wrap = el('div', 'info');
+  const ta = el('textarea');
+  ta.placeholder = 'Notes for CSS › ' + path.join(' › ');
+  ta.value = notes[key] || '';
+  ta.dataset.key = key;
+  const row = el('div', 'row');
+  const btn = el('button', '', 'Save note');
+  const add = el('button', '', 'Add reference to notes');
+  const msg = el('span', 'msg');
+  btn.onclick = () => {
+    const v = ta.value.trim();
+    if (v) notes[key] = v; else delete notes[key];
+    msg.textContent = persist() ? (v ? 'Saved' : 'Cleared') : 'Storage is unavailable, so this note lasts only until you close the page';
+    renderIndex();
+  };
+  add.onclick = () => {
+    ta.value = (ta.value ? ta.value + '\n\n' : '') + (typeof block === 'function' ? block() : block);
+    msg.textContent = 'Added. Tap Save note to keep it.';
+  };
+  row.append(btn, add, msg);
+  wrap.append(ta, row);
+  return wrap;
+}
+function info(path, item) {
+  const facts = describe(path, item);
+  const links = linksFor(path, item);
+  const refs = el('div', 'row');
+  for (const [label, href] of [['MDN page', links.direct], ['MDN search', links.search]]) {
+    if (!href) continue;
+    const a = el('a', '', label);
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    refs.append(a);
+  }
+  const sumBox = el('div');
+  if (path.length > 1) {
+    const [cat, name, value] = path;
+    const kind = CATS[cat].single.toLowerCase();
+    if (path.length === 2 && DOCS[name]) {
+      sumBox.textContent = DOCS[name];
+      sumBox.dataset.ready = '1';
+    } else {
+      const ask = path.length === 3
+        ? 'the value `' + value + '` for the CSS property `' + name + '`'
+        : 'the CSS ' + kind + ' `' + name + '`';
+      loadSummary(sumBox, path.join('|'), 'In one or two plain sentences (40 words max), say what ' + ask + ' is or does. If you are not sure, say so briefly. No preamble, no markdown, no code blocks.', (path.length === 3 ? 'Keyword value.' : CATS[cat].single + '.') + ' See the MDN links for the full description.');
+    }
+  }
+  const block = () => ['CSS › ' + path.join(' › '), sumBox.dataset.ready ? sumBox.textContent : '', ...facts, 'MDN: ' + (links.direct || links.search)].filter(Boolean).join('\n');
+  return [...(path.length > 1 ? [sumBox] : []), el('div', 'type', facts.join('\n')), refs, noteBox(path, block)];
+}
+
+/* ---------- dropdown levels ---------- */
+const levels = [];
+const levelsEl = $('levels');
+
+function fill(L, q) {
+  const keep = L.select.value;
+  L.select.replaceChildren(new Option('Choose one…', ''));
+  const groups = new Map();
+  for (const it of L.items) {
+    if (q && !it.name.toLowerCase().includes(q)) continue;
+    const g = it.group || '';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(it);
+  }
+  const order = [...groups].sort(([a], [b]) => (a === 'other') - (b === 'other') || a.localeCompare(b));
+  for (const [g, list] of order) {
+    const holder = g ? Object.assign(document.createElement('optgroup'), { label: g === 'other' ? 'Other' : g + (g.endsWith('-') ? '*' : '-*') }) : L.select;
+    for (const it of list) holder.append(new Option(it.name + (it.sup === false ? '  ·  not supported here' : ''), it.name));
+    if (g) L.select.append(holder);
+  }
+  L.select.value = keep;
+  if (L.select.value !== keep) L.select.value = '';
+}
+
+function addLevel(parentPath) {
+  const depth = levels.length;
+  const items = itemsFor(parentPath);
+  const card = el('div', 'card');
+  const select = el('select');
+  const detail = el('div', 'info');
+  const L = { card, select, detail, parentPath, items, name: '' };
+  card.append(el('div', 'path', ['CSS', ...parentPath].join(' › ') + ' →'));
+  if (items.length >= 15) {
+    const filter = el('input');
+    filter.type = 'search';
+    filter.placeholder = 'Filter ' + items.length + ' entries…';
+    filter.oninput = () => fill(L, filter.value.trim().toLowerCase());
+    card.append(filter);
+  }
+  card.append(select, detail);
+  fill(L, '');
+  select.onchange = () => choose(depth, select.value);
+  levels.push(L);
+  levelsEl.append(card);
+}
+
+function choose(depth, name) {
+  while (levels.length > depth + 1) levels.pop().card.remove();
+  const L = levels[depth];
+  L.name = name;
+  L.detail.replaceChildren();
+  if (name) {
+    try {
+      const path = [...L.parentPath, name];
+      L.detail.append(...info(path, L.items.find((i) => i.name === name)));
+      const next = itemsFor(path);
+      if (next && next.length) addLevel(path);
+    } catch (e) {
+      L.detail.append(el('div', 'type', 'Couldn’t open this one: ' + clip(String((e && e.message) || e), 200)));
+    }
+  }
+  renderCrumbs();
+}
+
+function jump(path) {
+  levels.splice(0).forEach((L) => L.card.remove());
+  addLevel([]);
+  renderCrumbs();
+  for (let i = 0; i < path.length; i++) {
+    const L = levels[i];
+    if (!L) break;
+    L.select.value = path[i];
+    if (L.select.value !== path[i]) break;
+    choose(i, path[i]);
+  }
+  levelsEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderCrumbs() {
+  const start = el('button', '', 'Start over');
+  start.onclick = () => jump([]);
+  const parts = [start];
+  levels.forEach((L) => {
+    if (!L.name) return;
+    parts.push(el('span', 'msg', '›'));
+    const b = el('button', '', L.name);
+    b.onclick = () => L.card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    parts.push(b);
+  });
+  $('crumbs').replaceChildren(...parts);
+}
+
+function renderIndex() {
+  const rows = Object.keys(notes).sort().map((k) => {
+    const row = el('div', 'note-row');
+    const main = el('div', 'grow');
+    const go = el('button', 'jump', 'CSS › ' + k.split('|').join(' › '));
+    go.onclick = () => jump(k.split('|'));
+    main.append(go, el('div', 'msg', clip(notes[k], 120)));
+    const del = el('button', '', 'Delete');
+    del.onclick = () => {
+      delete notes[k];
+      persist();
+      levelsEl.querySelectorAll('textarea').forEach((t) => { if (t.dataset.key === k) t.value = ''; });
+      renderIndex();
+    };
+    row.append(main, del);
+    return row;
+  });
+  $('index').replaceChildren(...(rows.length ? rows : [el('p', '', 'No saved notes yet.')]));
+}
+
+addLevel([]);
+renderCrumbs();
+renderIndex();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+ 
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nerd Bird || Home</title>
+<link href="assets/css/animate.css" rel="stylesheet" />
+<link href="assets/css/base.css" rel="stylesheet" />
+<link href="assets/css/vars.css" rel="stylesheet" />
+</head>
+<body>
+  <div class="layout layout-stretch">
+      <header class="site-header header-sticky">
+        <nav class="navbar navbar-light navbar-expand-md">
+          <a class="navbar-brand" href="#top">&#x1F989; Nerd Bird</a
+          ><button
+            class="navbar-toggler"
+            type="button"
+            data-toggle="collapse"
+            data-target="#nav"
+            aria-controls="nav"
+            aria-expanded="false"
+            aria-label="Menu"
+          >
+            <span class="navbar-toggler-icon" aria-hidden="true"><span></span></span>
+          </button>
+          <button
+            class="navbar-theme-toggle"
+            id="theme-toggle"
+            type="button"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode"
+          >
+            <span id="theme-icon" aria-hidden="true">&#x263D;</span>
+          </button>
+          <div class="collapse navbar-collapse" id="nav">
+            <ul class="navbar-nav ms-auto">
+              <li><a class="nav-link" href="#layout">Home</a></li>
+              <li><a class="nav-link" href="#layout">Development</a></li>
+
+              <li><a class="nav-link" href="#grid">Design</a></li>
+              <li><a class="nav-link" href="#buttons">Diagnostics</a></li>
+            </ul>
+          </div>
+          <div class="text-xs">&#x2709; cmcintosh.js@gmail.com | &#x260E; 559.424.0302</div>
+        </nav>
+      </header>
+      
+       
+      
+      <main class="site-main">
+        <div class="fx-smoke p-5 text-center" id="top">
+          <h1 class="display-4 animate-fade-in-up">
+            Websites that work. Tech that stays connected.
+          </h1>
+          <p class="lead animate-fade-in-up animate-delay-2">
+            Custom web design and development, mobile PC repair, and reliable
+            networking for home and business. Get the right support for your
+            next project or tech problem.
+          </p>
+          <a
+            class="btn btn-gradient-primary btn-lg animate-fade-in-up animate-delay-4"
+            href="#quote"
+          >
+            Get a quote
+          </a>
+        </div>
+      </main>
+      <footer class="site-footer bg-body text-body text-center p-4">
+        <span class="small">
+          Toolkit demo. The footer always sits at the bottom, even on short
+          pages.</span>
+      </footer>
+  </div>      
+  <script>
+    document
+      .querySelectorAll('.navbar-toggler[data-toggle="collapse"]')
+      .forEach((button) => {
+        const target = document.querySelector(button.getAttribute("data-target"));
+        if (!target) return;
+
+        button.addEventListener("click", () => {
+          const expanded = button.getAttribute("aria-expanded") === "true";
+          button.setAttribute("aria-expanded", String(!expanded));
+          button.setAttribute("aria-label", expanded ? "Menu" : "Close menu");
+          target.classList.toggle("show", !expanded);
+        });
+      });
+
+    const themeButton = document.getElementById("theme-toggle");
+    const themeIcon = document.getElementById("theme-icon");
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    let isDark =
+      root.getAttribute("data-theme") === "dark" ||
+      (!root.hasAttribute("data-theme") && prefersDark);
+
+    function updateThemeButton() {
+      const nextMode = isDark ? "light" : "dark";
+      const label = `Switch to ${nextMode} mode`;
+      themeIcon.textContent = isDark ? "\u2600\uFE0E" : "\u263D";
+      themeButton.setAttribute("aria-label", label);
+      themeButton.setAttribute("title", label);
+      themeButton.setAttribute("aria-pressed", String(isDark));
+    }
+
+    updateThemeButton();
+    themeButton.addEventListener("click", () => {
+      isDark = !isDark;
+      root.setAttribute("data-theme", isDark ? "dark" : "light");
+      updateThemeButton();
+    });
+  </script>
+</body>
+</html>

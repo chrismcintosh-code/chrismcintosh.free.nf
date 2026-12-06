@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JS playground</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --text: #1c2233; --muted: #5d667d; --line: #d9deea; --btn: #e8ecf5;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  }
+  :root[data-theme="dark"] { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  p { margin: 0.25rem 0; color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.5rem; }
+  .path { font: 13px ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  select, input, textarea { width: 100%; box-sizing: border-box; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  textarea { min-height: 5rem; resize: vertical; }
+  button { font: inherit; background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+  .info { display: grid; gap: 0.5rem; }
+  .type { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
+  pre { margin: 0; max-height: 9rem; overflow: auto; font: 12px/1.4 ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .msg { color: var(--muted); font-size: 0.85rem; }
+  .note-row { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; min-width: 0; }
+  .jump { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+  .card { scroll-margin-top: 4.5rem; }
+  a { color: inherit; }
+  .crumbs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem 0.75rem; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--surface); z-index: 10; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>JS playground</h1>
+    <p>Pick a member of <code>window</code>, then keep drilling down. Add notes at any level and save them to this browser’s local storage. Nothing is ever called, only read.</p>
+  </header>
+  <div id="crumbs" class="card crumbs"></div>
+  <div id="levels" style="display:grid;gap:1rem"></div>
+  <section class="card">
+    <h2>Saved notes</h2>
+    <div id="index"></div>
+  </section>
+</main>
+<script>
+const NOTES_KEY = 'jsplay:notes';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { notes = {}; }
+function persist() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const clip = (s, n = 400) => (s.length > n ? s.slice(0, n) + '…' : s);
+function src(fn) { try { return Function.prototype.toString.call(fn); } catch (e) { return ''; } }
+
+// Every string-named member of obj, including inherited ones (stops before Object.prototype).
+// Getters are not invoked here; their kind shows as "get".
+function entries(obj) {
+  const owners = new Map();
+  try {
+    for (let o = obj; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+      for (const k of Reflect.ownKeys(o)) if (typeof k === 'string' && !owners.has(k)) owners.set(k, o);
+    }
+  } catch (e) { /* cross-origin objects can refuse enumeration */ }
+  return [...owners].sort((a, b) => a[0].localeCompare(b[0])).map(([name, owner]) => {
+    let d; try { d = Object.getOwnPropertyDescriptor(owner, name); } catch (e) { /* ignore */ }
+    const kind = !d ? '?' : (d.get || d.set) ? 'get'
+      : typeof d.value === 'function' ? 'ƒ'
+      : d.value === null ? 'null'
+      : typeof d.value === 'object' ? '{}' : typeof d.value;
+    return { name, kind, owner: ownerName(owner) };
+  });
+}
+
+// Name of the interface or class that defines a member, for building doc links.
+function ownerName(o) {
+  try {
+    const c = Object.getOwnPropertyDescriptor(o, 'constructor');
+    if (c && typeof c.value === 'function' && c.value.name) return c.value.name;   // a prototype object
+    if (typeof o === 'function') return o.name || '';
+    const p = Object.getPrototypeOf(o);
+    return (p && p.constructor && p.constructor.name) || '';
+  } catch (e) { return ''; }
+}
+const JS_BUILTINS = new Set(['Array', 'ArrayBuffer', 'BigInt', 'Boolean', 'DataView', 'Date', 'Error', 'Function', 'Intl', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Proxy', 'Reflect', 'RegExp', 'Set', 'String', 'Symbol', 'WeakMap', 'WeakSet']);
+function docLinks(owner, member) {
+  const base = 'https://developer.mozilla.org/en-US/docs/Web/';
+  const m = encodeURIComponent(member);
+  const topLevel = !owner || owner === 'Window';   // direct paths for these are unreliable, so search only
+  const direct = topLevel ? '' : JS_BUILTINS.has(owner)
+    ? base + 'JavaScript/Reference/Global_Objects/' + owner + '/' + m
+    : base + 'API/' + owner + '/' + m;
+  const search = 'https://developer.mozilla.org/en-US/search?q=' + encodeURIComponent(topLevel ? member : owner + ' ' + member);
+  return { direct, search };
+}
+
+// One-line summaries, keyed by path (window-level and namespaces like Math.max) or by Owner.member.
+const DOCS = Object.fromEntries(`
+fetch|Makes an HTTP request and returns a Promise of the Response.
+setTimeout|Runs a function once after a delay in milliseconds.
+setInterval|Runs a function repeatedly at a fixed interval.
+clearTimeout|Cancels a timer set with setTimeout.
+clearInterval|Stops a timer set with setInterval.
+requestAnimationFrame|Runs a function just before the next screen repaint.
+cancelAnimationFrame|Cancels a pending animation frame request.
+queueMicrotask|Queues a function to run right after the current task.
+structuredClone|Deep-copies a value, including Maps, Sets and Dates.
+atob|Decodes a Base64 string.
+btoa|Encodes a string as Base64.
+alert|Shows a message box with an OK button.
+confirm|Shows an OK/Cancel dialog and returns true or false.
+prompt|Asks the user for text in a dialog and returns it.
+open|Opens a new window or tab.
+close|Closes the window (usually only one opened by script).
+print|Opens the browser’s print dialog.
+scrollTo|Scrolls the window to a position.
+scrollBy|Scrolls the window by an amount.
+getComputedStyle|Returns an element’s final computed CSS values.
+matchMedia|Tests a CSS media query and reports whether it matches.
+postMessage|Sends a message to another window, frame or worker.
+getSelection|Returns the user’s current text selection.
+document|The page’s DOM: the entry point for reading and changing the page.
+navigator|Information about the browser and device.
+location|The current URL, plus methods to navigate.
+history|The tab’s session history.
+localStorage|Key-value storage that persists across sessions for this site.
+sessionStorage|Key-value storage that lasts until the tab closes.
+console|Writes debugging output to the developer console.
+screen|Size and properties of the user’s display.
+performance|Timing and performance measurement.
+indexedDB|The browser’s built-in structured database.
+crypto|Secure random values and cryptographic functions.
+innerWidth|Viewport width in pixels, including any scrollbar.
+innerHeight|Viewport height in pixels.
+outerWidth|Width of the whole browser window.
+outerHeight|Height of the whole browser window.
+scrollX|Pixels the page is scrolled horizontally.
+scrollY|Pixels the page is scrolled vertically.
+devicePixelRatio|Physical pixels per CSS pixel on this display.
+parent|The parent window if this page is in a frame, otherwise itself.
+top|The top-most window of the frame hierarchy.
+self|A reference to the window itself.
+window|The global object: a reference to itself.
+frames|The window’s child frames (also the window itself).
+name|A name string for the window that survives navigation.
+origin|This page’s origin: scheme, host and port.
+isSecureContext|True when the page is served over HTTPS or localhost.
+customElements|Registry for defining custom HTML elements.
+visualViewport|The visible area of the page, which changes with pinch zoom.
+caches|Entry point to the Cache API used with service workers.
+Promise|Represents the eventual result of an async operation.
+Array|Constructor and helpers for ordered lists.
+Object|Constructor and helpers for objects.
+String|Constructor and helpers for text.
+Number|Constructor and helpers for numbers.
+Boolean|Wrapper for true and false.
+Symbol|Creates unique, non-string property keys.
+Map|Key-value collection that keeps insertion order; keys can be any type.
+Set|Collection of unique values.
+WeakMap|Map with object keys that can still be garbage collected.
+Date|Dates and times.
+RegExp|Regular expressions for pattern matching.
+Error|Base type for errors.
+JSON|Parses and stringifies JSON text.
+Math|Math constants and functions.
+Intl|Locale-aware formatting of numbers, dates and text.
+URL|Parses and builds URLs.
+URLSearchParams|Reads and builds query strings.
+FormData|Collects form fields as key-value pairs, for example to upload.
+Blob|Immutable raw binary data.
+File|A Blob with a file name and modified date.
+FileReader|Reads Blobs and Files asynchronously.
+AbortController|Cancels fetches and other async work through its signal.
+AbortSignal|The signal that tells async work it was aborted.
+WebSocket|A two-way connection to a server.
+Worker|Runs a script on a background thread.
+XMLHttpRequest|The older HTTP request API; fetch is the modern one.
+Request|Describes an HTTP request for fetch.
+Response|An HTTP response returned by fetch.
+Headers|The headers of a request or response.
+MutationObserver|Watches the DOM for changes.
+IntersectionObserver|Reports when elements enter or leave the viewport.
+ResizeObserver|Reports when an element’s size changes.
+Event|Base class for events.
+CustomEvent|An event that carries your own data in detail.
+Image|Creates an img element.
+Audio|Creates an audio element.
+HTMLElement|Base interface of all HTML elements.
+Element|Base interface for DOM elements.
+Node|Base interface for every node in the DOM tree.
+Document|Interface of the page document.
+TextEncoder|Encodes strings to UTF-8 bytes.
+TextDecoder|Decodes bytes to strings.
+Notification|Shows system notifications, with permission.
+BroadcastChannel|Messages between same-origin tabs, windows and workers.
+EventTarget.addEventListener|Registers a function to run when an event happens.
+EventTarget.removeEventListener|Removes a registered event listener.
+EventTarget.dispatchEvent|Fires an event at the target.
+Navigator.userAgent|The browser’s user-agent string.
+Navigator.language|The user’s preferred language, like en-US.
+Navigator.languages|The user’s preferred languages, in order.
+Navigator.onLine|Whether the browser thinks it has a network connection.
+Navigator.clipboard|Async access to read and write the clipboard.
+Navigator.geolocation|Access to the device’s location, with permission.
+Navigator.mediaDevices|Access to cameras and microphones.
+Navigator.serviceWorker|Manages service workers for this site.
+Navigator.sendBeacon|Sends a small POST request that survives page unload.
+Navigator.share|Opens the system share sheet.
+Document.title|The page’s title.
+Document.body|The body element.
+Document.head|The head element.
+Document.documentElement|The root html element.
+Document.cookie|Reads or writes this page’s cookies as a string.
+Document.readyState|Loading state: loading, interactive or complete.
+Document.visibilityState|Whether the page is visible or hidden.
+Document.activeElement|The element that currently has focus.
+Document.querySelector|Returns the first element matching a CSS selector.
+Document.querySelectorAll|Returns all elements matching a CSS selector.
+Document.getElementById|Returns the element with the given id.
+Document.createElement|Creates a new element.
+Document.createTextNode|Creates a new text node.
+Document.createDocumentFragment|Creates a lightweight container for batching DOM inserts.
+Location.href|The full URL; assigning navigates.
+Location.origin|Scheme, host and port.
+Location.protocol|The scheme, like https:.
+Location.host|Hostname and port.
+Location.hostname|The domain name.
+Location.port|The port number.
+Location.pathname|The path part of the URL.
+Location.search|The query string, including the question mark.
+Location.hash|The fragment, including the hash sign.
+Location.assign|Navigates to a new URL.
+Location.replace|Navigates without adding a history entry.
+Location.reload|Reloads the page.
+History.length|Number of entries in the session history.
+History.state|The state object of the current history entry.
+History.pushState|Adds a history entry and changes the URL without reloading.
+History.replaceState|Changes the current history entry without reloading.
+History.back|Goes back one page.
+History.forward|Goes forward one page.
+History.go|Moves by a number of history entries.
+Storage.getItem|Reads a stored value by key.
+Storage.setItem|Stores a value under a key.
+Storage.removeItem|Deletes a stored key.
+Storage.clear|Deletes everything stored.
+Storage.key|Returns the key name at an index.
+Storage.length|Number of stored keys.
+console.log|Prints a message to the console.
+console.error|Prints an error message.
+console.warn|Prints a warning.
+console.info|Prints an informational message.
+console.table|Prints an array or object as a table.
+console.dir|Prints an object’s properties interactively.
+console.time|Starts a named timer.
+console.timeEnd|Stops a named timer and prints the elapsed time.
+console.group|Starts an indented group of messages.
+console.clear|Clears the console.
+Math.PI|The ratio of a circle’s circumference to its diameter.
+Math.floor|Rounds down.
+Math.ceil|Rounds up.
+Math.round|Rounds to the nearest integer.
+Math.max|Largest of the arguments.
+Math.min|Smallest of the arguments.
+Math.random|Random number from 0 up to, but not including, 1.
+JSON.parse|Turns JSON text into a value.
+JSON.stringify|Turns a value into JSON text.
+Array.isArray|Checks whether a value is an array.
+Array.from|Creates an array from an iterable or array-like.
+Array.map|New array with a function applied to each item.
+Array.filter|New array of the items that pass a test.
+Array.reduce|Combines all items into a single value.
+Array.forEach|Runs a function for each item.
+Array.find|First item that passes a test.
+Array.some|True if any item passes a test.
+Array.every|True if all items pass a test.
+Array.includes|Whether an item is in the array.
+Array.push|Adds items to the end.
+Array.pop|Removes and returns the last item.
+Array.slice|Copies a section of the array.
+Array.splice|Removes or inserts items in place.
+Array.join|Joins the items into a string.
+Array.sort|Sorts in place.
+String.includes|Whether the string contains some text.
+String.startsWith|Whether the string starts with some text.
+String.endsWith|Whether the string ends with some text.
+String.indexOf|Index of some text, or -1.
+String.slice|Extracts part of the string.
+String.split|Splits into an array at a separator.
+String.trim|Removes whitespace from both ends.
+String.replace|Replaces matches of a string or pattern.
+String.padStart|Pads the start to a length.
+String.toUpperCase|Converts to uppercase.
+String.toLowerCase|Converts to lowercase.
+Object.keys|Array of an object’s own property names.
+Object.values|Array of an object’s own property values.
+Object.entries|Array of key-value pairs.
+Object.assign|Copies properties onto a target object.
+Object.freeze|Makes an object immutable.
+Object.fromEntries|Builds an object from key-value pairs.
+Promise.all|Waits for all promises; rejects if any reject.
+Promise.allSettled|Waits for all promises to finish either way.
+Promise.race|Settles as soon as any promise settles.
+Promise.resolve|Returns a promise resolved with a value.
+Promise.then|Runs a function when the promise fulfills.
+Promise.catch|Runs a function when the promise rejects.
+Element.classList|Add, remove and toggle CSS classes.
+Element.innerHTML|The element’s content as an HTML string; setting it parses HTML.
+Element.outerHTML|The element and its content as HTML.
+Element.id|The element’s id attribute.
+Element.className|The class attribute as a string.
+Element.getAttribute|Reads an attribute.
+Element.setAttribute|Sets an attribute.
+Element.removeAttribute|Removes an attribute.
+Element.querySelector|First descendant matching a selector.
+Element.querySelectorAll|All descendants matching a selector.
+Element.closest|Nearest ancestor (or itself) matching a selector.
+Element.matches|Whether the element matches a selector.
+Element.getBoundingClientRect|The element’s size and position in the viewport.
+Element.scrollIntoView|Scrolls the element into view.
+Element.append|Adds nodes or text at the end.
+Element.remove|Removes the element from the DOM.
+Element.animate|Runs a Web Animations API animation on the element.
+Element.attachShadow|Creates a shadow root for the element.
+Element.shadowRoot|The element’s open shadow root, if any.
+HTMLElement.style|The element’s inline style declarations.
+HTMLElement.dataset|Read and write data attributes.
+HTMLElement.focus|Gives the element focus.
+HTMLElement.click|Simulates a click.
+Node.appendChild|Adds a child at the end.
+Node.removeChild|Removes a child.
+Node.cloneNode|Copies the node, optionally with its children.
+Node.textContent|The text content of the node and its descendants.
+Node.parentNode|The parent node.
+`.trim().split('\n').map((l) => { const i = l.indexOf('|'); return [l.slice(0, i), l.slice(i + 1)]; }));
+
+/* ---------- summaries for members with no curated entry: asked of Claude on selection, then cached ---------- */
+const SUM_KEY = 'jsplay:summaries';
+let sums = {};
+try { sums = JSON.parse(localStorage.getItem(SUM_KEY)) || {}; } catch (e) { sums = {}; }
+let samplePromise = null;
+let sampleBlocked = false;
+const getSample = () => (samplePromise ||= (window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null)).catch(() => null));
+async function loadSummary(box, key, prompt, fallback) {
+  const show = (text, quiet) => { box.className = quiet ? 'msg' : ''; box.textContent = text; box.dataset.ready = '1'; };
+  if (sums[key]) return show(sums[key]);
+  if (sampleBlocked) return show(fallback, true);
+  box.className = 'msg';
+  box.textContent = 'Writing a summary…';
+  try {
+    const sample = await getSample();
+    if (!sample) return show(fallback, true);
+    const r = await sample(prompt, { modelTier: 'quick' });
+    const text = clip(String((r && r.text) || '').trim().replace(/\s+/g, ' '), 400);
+    if (!text) throw new Error('empty');
+    sums[key] = text;
+    try { localStorage.setItem(SUM_KEY, JSON.stringify(sums)); } catch (e) { /* ignore */ }
+    show(text);
+  } catch (e) {
+    if (e && (e.code === 'rate_limited' || e.code === 'not_granted')) sampleBlocked = true;
+    show(fallback, true);
+  }
+}
+
+function summary(owner, path, r) {
+  const name = path[path.length - 1];
+  const hit = DOCS[path.join('.')] || DOCS[owner + '.' + name] || (path.length === 1 && DOCS[name]);
+  if (hit) return hit;
+  const v = r.ok ? r.value : undefined;
+  if (/^on[a-z]+$/.test(name) && (v === null || typeof v === 'function')) return 'Event handler property: set it to a function that runs when the “' + name.slice(2) + '” event fires.';
+  if (path.length === 1 && typeof v === 'function' && /^[A-Z]/.test(name)) {
+    if (/Event$/.test(name)) return 'An event interface: the object passed to listeners for this kind of event.';
+    if (/Error$/.test(name)) return 'An error type.';
+    if (/^(HTML|SVG|MathML)\w*Element$/.test(name)) return 'DOM interface for a specific kind of element.';
+    if (/Array$/.test(name)) return 'A typed array: a fixed-type view of binary data.';
+    if (/^CSS/.test(name)) return 'An interface from the CSS Object Model.';
+    return 'Constructor or interface object for ' + name + '. No written summary yet.';
+  }
+  if (/^(webkit|moz)/i.test(name)) return 'A vendor-prefixed, non-standard member.';
+  if (typeof v === 'function') return 'A method' + (owner ? ' of ' + owner : '') + ' with ' + v.length + ' declared parameter' + (v.length === 1 ? '' : 's') + '. No written summary yet.';
+  return 'No written summary for this one yet. The MDN links give the full description.';
+}
+
+function read(obj, name) {
+  try { return { ok: true, value: obj[name] }; } catch (e) { return { ok: false, error: e }; }
+}
+const drillable = (v) => v !== null && (typeof v === 'object' || typeof v === 'function');
+
+function typeLabel(v) {
+  if (v === null) return 'null';
+  if (typeof v === 'function') return /^class[\s{]/.test(src(v)) ? 'class' : 'function';
+  if (typeof v === 'object') {
+    let n = ''; try { n = v.constructor && v.constructor.name; } catch (e) { /* ignore */ }
+    return 'object' + (n ? ' (' + n + ')' : '');
+  }
+  return typeof v;
+}
+function preview(v) {
+  try {
+    if (typeof v === 'string') return JSON.stringify(clip(v, 200));
+    if (typeof v === 'function') return (v.name || '(anonymous)') + '(' + v.length + (v.length === 1 ? ' param)' : ' params)');
+    if (v !== null && typeof v === 'object') return Object.prototype.toString.call(v);
+    return String(v);
+  } catch (e) { return '(can’t print)'; }
+}
+
+function noteBox(path, block) {
+  const key = path.join('.');
+  const wrap = el('div', 'info');
+  const ta = el('textarea');
+  ta.placeholder = 'Notes for window.' + key;
+  ta.value = notes[key] || '';
+  ta.dataset.key = key;
+  const row = el('div', 'row');
+  const btn = el('button', '', 'Save note');
+  const msg = el('span', 'msg');
+  btn.onclick = () => {
+    const v = ta.value.trim();
+    if (v) notes[key] = v; else delete notes[key];
+    msg.textContent = persist() ? (v ? 'Saved' : 'Cleared') : 'Storage is unavailable, so this note lasts only until you close the page';
+    renderIndex();
+  };
+  row.append(btn);
+  if (block) {
+    const add = el('button', '', 'Add reference to notes');
+    add.onclick = () => {
+      ta.value = (ta.value ? ta.value + '\n\n' : '') + (typeof block === 'function' ? block() : block);
+      msg.textContent = 'Added. Tap Save note to keep it.';
+    };
+    row.append(add);
+  }
+  row.append(msg);
+  wrap.append(ta, row);
+  return wrap;
+}
+
+function info(r, path, owner) {
+  const out = [];
+  const t = el('div', 'type');
+  if (!r.ok) {
+    const e = r.error;
+    t.textContent = 'Couldn’t read: ' + clip(((e && e.name) || 'Error') + (e && e.message ? ' — ' + e.message : ''), 200);
+  } else {
+    t.textContent = typeLabel(r.value) + '  ·  ' + preview(r.value);
+  }
+  const fallback = summary(owner, path, r);
+  const nm = path[path.length - 1];
+  const sumBox = el('div');
+  if (DOCS[path.join('.')] || DOCS[owner + '.' + nm] || (path.length === 1 && DOCS[nm])) { sumBox.textContent = fallback; sumBox.dataset.ready = '1'; }
+  else loadSummary(sumBox, 'window.' + path.join('.'), 'In one or two plain sentences (40 words max), say what the web platform or JavaScript item `window.' + path.join('.') + '` is or does. Context: it is a ' + (r.ok ? typeLabel(r.value) : 'member that can’t be read here') + (owner ? ' defined on ' + owner : '') + '. If you are not sure what it is, say so briefly. No preamble, no markdown, no code blocks.', fallback);
+  out.push(sumBox, t);
+  if (r.ok && typeof r.value === 'function') out.push(el('pre', '', clip(src(r.value))));
+  const links = docLinks(owner, path[path.length - 1]);
+  const refs = el('div', 'row');
+  for (const [label, href] of [['MDN page', links.direct], ['MDN search', links.search]]) {
+    if (!href) continue;
+    const a = el('a', '', label);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    refs.append(a);
+  }
+  out.push(refs);
+  const block = () => ['window.' + path.join('.'), sumBox.dataset.ready ? sumBox.textContent : '', t.textContent + (owner ? '  ·  defined on ' + owner : ''), 'MDN: ' + (links.direct || links.search)].filter(Boolean).join('\n');
+  out.push(noteBox(path, block));
+  return out;
+}
+
+const levels = [];
+const levelsEl = $('levels');
+
+function fill(L, q) {
+  const keep = L.select.value;
+  L.select.replaceChildren(new Option('Choose one…', ''));
+  for (const it of L.items) {
+    if (!q || it.name.toLowerCase().includes(q)) L.select.add(new Option(it.name + '  ·  ' + it.kind, it.name));
+  }
+  L.select.value = keep;
+  if (L.select.value !== keep) L.select.value = '';
+}
+
+function addLevel(parent, parentPath) {
+  const depth = levels.length;
+  const items = entries(parent);
+  const card = el('div', 'card');
+  const title = el('div', 'path', ['window', ...parentPath].join('.') + ' →');
+  const filter = el('input');
+  filter.type = 'search';
+  filter.placeholder = 'Filter ' + items.length + ' members…';
+  const select = el('select');
+  const detail = el('div', 'info');
+  card.append(title, filter, select, detail);
+  const L = { card, select, detail, parent, parentPath, items, name: '' };
+  fill(L, '');
+  select.onchange = () => choose(depth, select.value);
+  filter.oninput = () => fill(L, filter.value.trim().toLowerCase());
+  levels.push(L);
+  levelsEl.append(card);
+}
+
+function choose(depth, name) {
+  while (levels.length > depth + 1) levels.pop().card.remove();
+  const L = levels[depth];
+  L.name = name;
+  L.detail.replaceChildren();
+  if (name) {
+    try {
+      const path = [...L.parentPath, name];
+      const r = read(L.parent, name);
+      const item = L.items.find((i) => i.name === name);
+      L.detail.append(...info(r, path, item && item.owner));
+      if (r.ok && drillable(r.value)) addLevel(r.value, path);
+    } catch (e) {
+      L.detail.append(el('div', 'type', 'Couldn’t open this one: ' + clip(String((e && e.message) || e), 200)));
+    }
+  }
+  renderCrumbs();
+}
+
+function jump(path) {
+  levels.splice(0).forEach((L) => L.card.remove());
+  addLevel(window, []);
+  renderCrumbs();
+  for (let i = 0; i < path.length; i++) {
+    const L = levels[i];
+    if (!L) break;
+    L.select.value = path[i];
+    if (L.select.value !== path[i]) break;
+    choose(i, path[i]);
+  }
+  levelsEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderIndex() {
+  const rows = Object.keys(notes).sort().map((k) => {
+    const row = el('div', 'note-row');
+    const main = el('div', 'grow');
+    const go = el('button', 'jump', 'window.' + k);
+    go.onclick = () => jump(k.split('.'));
+    main.append(go, el('div', 'msg', clip(notes[k], 120)));
+    const del = el('button', '', 'Delete');
+    del.onclick = () => {
+      delete notes[k];
+      persist();
+      levelsEl.querySelectorAll('textarea').forEach((t) => { if (t.dataset.key === k) t.value = ''; });
+      renderIndex();
+    };
+    row.append(main, del);
+    return row;
+  });
+  $('index').replaceChildren(...(rows.length ? rows : [el('p', '', 'No saved notes yet.')]));
+}
+
+addLevel(window, []);
+function renderCrumbs() {
+  const start = el('button', '', 'Start over');
+  start.onclick = () => jump([]);
+  const parts = [start];
+  levels.forEach((L) => {
+    if (!L.name) return;
+    parts.push(el('span', 'msg', '›'));
+    const b = el('button', '', L.name);
+    b.onclick = () => L.card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    parts.push(b);
+  });
+  $('crumbs').replaceChildren(...parts);
+}
+
+renderCrumbs();
+renderIndex();
+</script>
+</body>
+</html>

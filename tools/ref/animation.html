@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animation toolbox</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --text: #1c2233; --muted: #5d667d; --line: #d9deea; --btn: #e8ecf5; --box: #3b6df0;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; --box: #7aa2ff; }
+  }
+  :root[data-theme="dark"] { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; --box: #7aa2ff; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  p { margin: 0.25rem 0; color: var(--muted); }
+  a { color: inherit; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.5rem; }
+  .path { font: 13px ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  select, input, textarea { width: 100%; box-sizing: border-box; font: 16px ui-monospace, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  select { font-family: system-ui, sans-serif; }
+  textarea { min-height: 5rem; resize: vertical; }
+  #kf { min-height: 8rem; font-size: 13px; }
+  button { font: inherit; background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+  .info { display: grid; gap: 0.5rem; }
+  .type { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .msg { color: var(--muted); font-size: 0.85rem; }
+  .err { color: #d6455d; font-size: 0.85rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+  .stage { height: 9rem; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .box { width: 3.5rem; height: 3.5rem; border-radius: 12px; background: var(--box); }
+  details summary { cursor: pointer; font-size: 0.9rem; color: var(--muted); }
+  pre { margin: 0.4rem 0 0; max-height: 12rem; overflow: auto; font: 12px/1.4 ui-monospace, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  .note-row { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; min-width: 0; }
+  .jump { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Animation toolbox</h1>
+    <p>Play with animations live, then browse animation features by type. “Try it” loads a feature into the play area. Notes save to this browser’s local storage.</p>
+  </header>
+
+  <section class="card" id="play">
+    <h2>Play area</h2>
+    <div class="stage"><div class="box" id="box"></div></div>
+    <div class="row">
+      <button id="bPlay">Play</button><button id="bPause">Pause / resume</button><button id="bRev">Reverse</button><button id="bReset">Reset</button><button id="bTrans">Try as transition</button>
+    </div>
+    <div class="msg" id="status">idle</div>
+    <textarea id="kf" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="grid">
+      <label>Duration (ms)<input id="dur" inputmode="numeric"></label>
+      <label>Delay (ms)<input id="delay" inputmode="numeric"></label>
+      <label>Iterations<input id="iter" autocapitalize="off"></label>
+      <label>Direction<select id="dir"><option>normal</option><option>reverse</option><option>alternate</option><option>alternate-reverse</option></select></label>
+      <label>Fill<select id="fill"><option>none</option><option>forwards</option><option>backwards</option><option>both</option></select></label>
+      <label>Easing<input id="ease" list="eases" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <datalist id="eases"><option value="linear"><option value="ease"><option value="ease-in"><option value="ease-out"><option value="ease-in-out"><option value="steps(5, end)"><option value="cubic-bezier(0.68, -0.55, 0.27, 1.55)"></datalist>
+    <div class="err" id="err"></div>
+    <details open><summary>CSS</summary><pre id="css"></pre></details>
+    <details open><summary>JavaScript (Web Animations API)</summary><pre id="js"></pre></details>
+  </section>
+
+  <div id="levels" style="display:grid;gap:1rem"></div>
+
+  <section class="card">
+    <h2>Saved notes</h2>
+    <div id="index"></div>
+  </section>
+</main>
+<script>
+const NOTES_KEY = 'animbox:notes';
+const SEP = ' › ';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { notes = {}; }
+function persist() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const clip = (s, n = 400) => (s.length > n ? s.slice(0, n) + '…' : s);
+
+/* ---------- reference data ---------- */
+// I(token, name, description, extras). extras: o (option values), kf (keyframes), act (method on the running animation),
+// trans (demo as a CSS transition), pauseAt (ms), ex (example code), q (MDN search text).
+const I = (t, n, d, x = {}) => ({ t, n, d, ...x });
+const TF = (fn, d = 900) => ({ kf: [{ transform: 'none' }, { transform: fn }], o: { duration: d } });
+const hasTry = (it) => !!(it.o || it.kf || it.act || it.trans);
+
+const CATS = {
+  'Animation properties': { blurb: 'CSS properties that control a @keyframes animation. “Try it” plays a demo with that setting.', items: [
+    I('animation', 'Shorthand', 'Sets all animation properties at once: name, duration, easing, delay, iterations, direction, fill mode and play state.', { o: { duration: 1000, iterations: 2, direction: 'alternate' }, ex: 'animation: slide 1s ease-in-out 0s 2 alternate both;' }),
+    I('animation-name', 'Keyframes name', 'Picks which @keyframes rule the element uses.', { o: {}, ex: 'animation-name: slide;' }),
+    I('animation-duration', 'Duration', 'How long one cycle takes, in seconds or milliseconds.', { o: { duration: 1800 } }),
+    I('animation-delay', 'Delay', 'How long to wait before starting. A negative value starts partway through.', { o: { delay: 800 } }),
+    I('animation-timing-function', 'Easing', 'The speed curve within each cycle, such as ease or cubic-bezier().', { o: { easing: 'ease-in-out', duration: 1200 } }),
+    I('animation-iteration-count', 'Iteration count', 'How many times the animation repeats. infinite repeats forever.', { o: { iterations: 3, duration: 600 } }),
+    I('animation-direction', 'Direction', 'Whether cycles play forward, backward or alternate between the two.', { o: { direction: 'alternate', iterations: 4, duration: 700 } }),
+    I('animation-fill-mode', 'Fill mode', 'Whether the first or last keyframe’s styles apply before the start or after the end.', { o: { fill: 'both', delay: 700 } }),
+    I('animation-play-state', 'Play state', 'Pauses or resumes a running animation.', { o: { duration: 2000 }, pauseAt: 700 }),
+    I('animation-composition', 'Composition', 'How animated values combine with the element’s other values: replace, add or accumulate.', { ex: 'animation-composition: add;' }),
+    I('animation-timeline', 'Timeline', 'Drives the animation from scroll position or element visibility instead of time.', { ex: 'animation-timeline: scroll();' }),
+  ] },
+  'Transition properties': { blurb: 'CSS properties that animate a change between two states. “Try it” toggles the box between two states using a real CSS transition.', items: [
+    I('transition', 'Shorthand', 'Animates a property change over time: property, duration, easing and delay.', { trans: true, o: { duration: 900 }, ex: 'transition: transform 300ms ease-out 0s;' }),
+    I('transition-property', 'Property', 'Which properties animate when they change. all animates everything that can animate.', { trans: true }),
+    I('transition-duration', 'Duration', 'How long the transition takes.', { trans: true, o: { duration: 1600 } }),
+    I('transition-delay', 'Delay', 'How long to wait before the transition starts.', { trans: true, o: { delay: 600 } }),
+    I('transition-timing-function', 'Easing', 'The speed curve of the transition.', { trans: true, o: { easing: 'cubic-bezier(0.68, -0.55, 0.27, 1.55)', duration: 1000 } }),
+    I('transition-behavior', 'Behavior', 'allow-discrete lets properties like display take part in transitions.', { ex: 'transition-behavior: allow-discrete;' }),
+  ] },
+  'Timing functions': { blurb: 'Easing curves that shape speed over time. “Try it” sets the play area’s Easing field and plays.', items: [
+    I('linear', 'Constant speed', 'Moves at the same speed from start to end.', { o: { easing: 'linear', duration: 1200 } }),
+    I('ease', 'Ease', 'Starts slowly, speeds up, then slows at the end. This is the default.', { o: { easing: 'ease', duration: 1200 } }),
+    I('ease-in', 'Ease in', 'Starts slowly and speeds up.', { o: { easing: 'ease-in', duration: 1200 } }),
+    I('ease-out', 'Ease out', 'Starts fast and slows down. Good for things entering the screen.', { o: { easing: 'ease-out', duration: 1200 } }),
+    I('ease-in-out', 'Ease in and out', 'Slow at both ends and fast in the middle.', { o: { easing: 'ease-in-out', duration: 1200 } }),
+    I('cubic-bezier(x1,y1,x2,y2)', 'Cubic Bézier curve', 'A custom curve from two control points. Y values above 1 or below 0 give overshoot.', { o: { easing: 'cubic-bezier(0.68, -0.55, 0.27, 1.55)', duration: 1200 }, q: 'cubic-bezier easing function' }),
+    I('steps(n, jump)', 'Step function', 'Jumps in n separate steps instead of moving smoothly, like a ticker or sprite sheet.', { o: { easing: 'steps(5, end)', duration: 1500 }, q: 'steps easing function' }),
+    I('linear(…)', 'Piecewise linear easing', 'Builds a custom curve from points, handy for bounce or spring effects.', { o: { easing: 'linear(0, 0.6 20%, 1 40%, 0.8 55%, 1 70%, 0.95 85%, 1)', duration: 1500 }, q: 'linear easing function' }),
+  ] },
+  'Transform functions': { blurb: 'Functions for moving, turning and resizing an element, the usual building blocks of animations. “Try it” animates from none to the function.', items: [
+    I('translate()', 'Move', 'Moves the element sideways and up or down. translateX() and translateY() move one axis.', TF('translate(90px, 30px)')),
+    I('rotate()', 'Rotate', 'Rotates the element around its center by an angle.', TF('rotate(180deg)')),
+    I('scale()', 'Scale', 'Makes the element bigger or smaller. scaleX() and scaleY() stretch one axis.', TF('scale(1.6)')),
+    I('skew()', 'Skew', 'Slants the element along one or both axes.', TF('skew(25deg, 10deg)')),
+    I('rotateY()', '3D rotation', 'Rotates around the vertical axis. Add perspective() to see depth.', TF('perspective(400px) rotateY(160deg)')),
+    I('perspective()', 'Perspective', 'Adds depth so 3D transforms look like they recede into the screen.', TF('perspective(300px) rotateX(60deg)')),
+    I('matrix()', 'Matrix', 'Every 2D transform in one function of six numbers.', TF('matrix(1, 0.3, 0, 1, 70, 0)')),
+    I('transform-origin', 'Origin', 'The point a transform pivots around. It defaults to the center.', { ex: 'transform-origin: top left;' }),
+  ] },
+  'Keyframe presets': { blurb: 'Ready-made effects. “Try it” loads the keyframes and options into the play area so you can edit them.', items: [
+    I('Fade in', 'Fade in', 'Goes from transparent to fully visible.', { kf: [{ opacity: 0 }, { opacity: 1 }], o: { duration: 900 } }),
+    I('Fade out', 'Fade out', 'Goes from fully visible to transparent.', { kf: [{ opacity: 1 }, { opacity: 0 }], o: { duration: 900 } }),
+    I('Slide in', 'Slide in from the left', 'Moves in from the side while fading in.', { kf: [{ transform: 'translateX(-120px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], o: { duration: 800, easing: 'ease-out' } }),
+    I('Slide up', 'Slide up', 'Rises into place while fading in.', { kf: [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], o: { duration: 800, easing: 'ease-out' } }),
+    I('Zoom in', 'Zoom in', 'Grows from nothing to full size with a quick settle.', { kf: [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], o: { duration: 700, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' } }),
+    I('Bounce', 'Bounce', 'Hops up and settles with smaller bounces.', { kf: [{ transform: 'translateY(0)' }, { transform: 'translateY(-60px)', offset: 0.4 }, { transform: 'translateY(0)', offset: 0.7 }, { transform: 'translateY(-15px)', offset: 0.85 }, { transform: 'translateY(0)' }], o: { duration: 900, easing: 'ease-out' } }),
+    I('Pulse', 'Pulse', 'Swells and shrinks to draw attention.', { kf: [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], o: { duration: 800, iterations: 3 } }),
+    I('Heartbeat', 'Heartbeat', 'Two quick beats, then a rest.', { kf: [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.14 }, { transform: 'scale(1)', offset: 0.28 }, { transform: 'scale(1.3)', offset: 0.42 }, { transform: 'scale(1)', offset: 0.7 }, { transform: 'scale(1)' }], o: { duration: 1300, iterations: 2 } }),
+    I('Shake', 'Shake', 'Side-to-side jitter, often used for an error.', { kf: [{ transform: 'translateX(0)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' }, { transform: 'translateX(0)' }], o: { duration: 500 } }),
+    I('Wobble', 'Wobble', 'Sways with a decaying tilt.', { kf: [{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-30px) rotate(-12deg)' }, { transform: 'translateX(20px) rotate(8deg)' }, { transform: 'translateX(-10px) rotate(-4deg)' }, { transform: 'translateX(0) rotate(0)' }], o: { duration: 900 } }),
+    I('Rubber band', 'Rubber band', 'Stretches and squashes like elastic.', { kf: [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.25, 0.75)', offset: 0.3 }, { transform: 'scale(0.75, 1.25)', offset: 0.4 }, { transform: 'scale(1.15, 0.85)', offset: 0.5 }, { transform: 'scale(1, 1)' }], o: { duration: 1000 } }),
+    I('Spin', 'Spin', 'Turns a full circle at constant speed.', { kf: [{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], o: { duration: 1000, easing: 'linear', iterations: 2 } }),
+    I('Flip', 'Flip', 'Turns over around the vertical axis in 3D.', { kf: [{ transform: 'perspective(400px) rotateY(0)' }, { transform: 'perspective(400px) rotateY(180deg)' }], o: { duration: 900 } }),
+    I('Color cycle', 'Color cycle', 'Fades between colors by animating background-color.', { kf: [{ backgroundColor: '#3b6df0' }, { backgroundColor: '#e8453c' }, { backgroundColor: '#2fb36b' }, { backgroundColor: '#3b6df0' }], o: { duration: 2400 } }),
+    I('Reveal', 'Wipe reveal', 'Uncovers the element from left to right with clip-path.', { kf: [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], o: { duration: 900 } }),
+  ] },
+  'Keyframe rules and queries': { blurb: 'At-rules and queries that define animations or adapt them. These are explained rather than played.', items: [
+    I('@keyframes', 'Keyframes rule', 'Defines the steps of an animation. Reference it by name from animation-name.', { ex: '@keyframes slide {\n  from { transform: translateX(0); }\n  to { transform: translateX(100px); }\n}' }),
+    I('from / to', 'Start and end keyframes', 'Aliases for 0% and 100% inside @keyframes.', { q: '@keyframes from to' }),
+    I('Percentage keyframes', 'Intermediate steps', 'Steps like 40% { … } control what happens between the start and the end.', { ex: '@keyframes hop {\n  0%, 100% { transform: translateY(0); }\n  40% { transform: translateY(-60px); }\n}', q: '@keyframes percentage' }),
+    I('@starting-style', 'Starting style', 'Sets the styles an element transitions from when it first appears.', { ex: '@starting-style {\n  .card { opacity: 0; }\n}' }),
+    I('@property', 'Registered custom property', 'Gives a custom property a type so it can animate smoothly, like a color or an angle.', { ex: '@property --angle {\n  syntax: "<angle>";\n  inherits: false;\n  initial-value: 0deg;\n}' }),
+  ] },
+  'Web Animations API': { blurb: 'The JavaScript API behind element.animate(). Method items act on the animation running in the play area.', items: [
+    I('element.animate()', 'animate()', 'Creates and starts an animation from keyframes and options. Returns an Animation object.', { o: {}, ex: 'const anim = el.animate(\n  [{ opacity: 0 }, { opacity: 1 }],\n  { duration: 500, fill: "both" }\n);', q: 'Element animate method' }),
+    I('anim.play()', 'play()', 'Starts or resumes the animation.', { act: 'play', q: 'Animation play method' }),
+    I('anim.pause()', 'pause()', 'Pauses the animation where it is.', { act: 'pause', q: 'Animation pause method' }),
+    I('anim.reverse()', 'reverse()', 'Flips the playback direction and plays.', { act: 'reverse', q: 'Animation reverse method' }),
+    I('anim.finish()', 'finish()', 'Jumps to the end state. Throws if the animation repeats forever.', { act: 'finish', q: 'Animation finish method' }),
+    I('anim.cancel()', 'cancel()', 'Stops the animation and removes its effects.', { act: 'cancel', q: 'Animation cancel method' }),
+    I('anim.updatePlaybackRate()', 'updatePlaybackRate()', 'Changes speed without a jump: 2 plays twice as fast, negative values play backward.', { act: 'rate', q: 'Animation updatePlaybackRate method' }),
+    I('anim.commitStyles()', 'commitStyles()', 'Writes the current animated values into the element’s inline style so they survive cancel().', { ex: 'anim.commitStyles();\nanim.cancel();', q: 'Animation commitStyles method' }),
+    I('anim.playState', 'playState', 'The current state: idle, running, paused or finished. The play area shows it live.', { q: 'Animation playState' }),
+    I('anim.currentTime', 'currentTime', 'Current position in milliseconds. Set it to scrub through the animation.', { q: 'Animation currentTime' }),
+    I('anim.finished', 'finished', 'A Promise that resolves when the animation completes.', { ex: 'await anim.finished;', q: 'Animation finished' }),
+    I('anim.ready', 'ready', 'A Promise that resolves when the animation is ready to play.', { q: 'Animation ready' }),
+    I('element.getAnimations()', 'getAnimations()', 'Returns every animation affecting the element, including CSS animations and transitions.', { q: 'Element getAnimations method' }),
+    I('Options object', 'Timing options', 'duration, delay, endDelay, easing, iterations, iterationStart, direction, fill, composite and pseudoElement.', { ex: '{ duration: 800, delay: 0, iterations: 1, direction: "normal", fill: "both", easing: "ease" }', q: 'KeyframeEffect options' }),
+  ] },
+  'Performance and accessibility': { blurb: 'Keeping animations smooth and kind to people who want less motion.', items: [
+    I('transform and opacity', 'Compositor-friendly properties', 'Animating these usually stays smooth because browsers can run them off the main thread.', { kf: [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0.4 }], o: { duration: 900, iterations: 2, direction: 'alternate' }, q: 'CSS animation performance' }),
+    I('will-change', 'will-change', 'Hints that a property is about to animate so the browser can prepare. Use it sparingly.', { ex: 'will-change: transform;' }),
+    I('prefers-reduced-motion', 'Reduced motion', 'A media query for people who ask for less motion. Tone animations down or skip them.', { ex: '@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}' }),
+    I('requestAnimationFrame()', 'requestAnimationFrame()', 'Runs a function before the next repaint, for animations driven by JavaScript.', { q: 'requestAnimationFrame' }),
+  ] },
+};
+
+/* ---------- play area ---------- */
+const DEFAULTS = { duration: 800, delay: 0, iterations: 1, direction: 'normal', fill: 'both', easing: 'ease' };
+const DEFAULT_KF = [{ transform: 'translateX(-100px)' }, { transform: 'translateX(100px)' }];
+const box = $('box');
+const F = { dur: $('dur'), delay: $('delay'), iter: $('iter'), dir: $('dir'), fill: $('fill'), ease: $('ease') };
+let anim = null, toggled = false;
+
+function setOpts(o) {
+  const v = { ...DEFAULTS, ...o };
+  F.dur.value = v.duration; F.delay.value = v.delay; F.iter.value = v.iterations === Infinity ? 'Infinity' : v.iterations;
+  F.dir.value = v.direction; F.fill.value = v.fill; F.ease.value = v.easing;
+}
+function cfg() {
+  $('err').textContent = '';
+  try {
+    const kf = JSON.parse($('kf').value);
+    if (!Array.isArray(kf) || !kf.length) throw new Error('Keyframes must be a non-empty JSON array.');
+    const it = F.iter.value.trim().toLowerCase();
+    const iterations = it === 'infinity' || it === 'infinite' ? Infinity : Number(it);
+    if (Number.isNaN(iterations)) throw new Error('Iterations must be a number or Infinity.');
+    return { kf, c: { duration: Number(F.dur.value) || 0, delay: Number(F.delay.value) || 0, iterations, direction: F.dir.value, fill: F.fill.value, easing: F.ease.value.trim() || 'linear' } };
+  } catch (e) { $('err').textContent = e.message; return null; }
+}
+const kebab = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+function toCss(kf, c) {
+  const n = kf.length;
+  const steps = kf.map((f, i) => {
+    const off = f.offset != null ? f.offset : n === 1 ? 1 : i / (n - 1);
+    const body = Object.entries(f).filter(([k]) => k !== 'offset').map(([k, v]) => '    ' + (k === 'easing' ? 'animation-timing-function' : kebab(k)) + ': ' + v + ';').join('\n');
+    return '  ' + Math.round(off * 1000) / 10 + '% {\n' + body + '\n  }';
+  }).join('\n');
+  const it = c.iterations === Infinity ? 'infinite' : c.iterations;
+  return '@keyframes demo {\n' + steps + '\n}\n\n.box {\n  animation: demo ' + c.duration + 'ms ' + c.easing + ' ' + c.delay + 'ms ' + it + ' ' + c.direction + ' ' + c.fill + ';\n}';
+}
+function toJs(kf, c) {
+  const it = c.iterations === Infinity ? 'Infinity' : c.iterations;
+  return 'const anim = el.animate(' + JSON.stringify(kf, null, 2) + ', {\n  duration: ' + c.duration + ',\n  delay: ' + c.delay + ',\n  iterations: ' + it + ',\n  direction: "' + c.direction + '",\n  fill: "' + c.fill + '",\n  easing: "' + c.easing + '"\n});';
+}
+function refreshCode() {
+  const r = cfg();
+  if (r) { $('css').textContent = toCss(r.kf, r.c); $('js').textContent = toJs(r.kf, r.c); }
+  return r;
+}
+function tick() {
+  $('status').textContent = anim ? anim.playState + '  ·  ' + Math.round(Number(anim.currentTime) || 0) + ' ms' : 'idle';
+  if (anim && anim.playState === 'running') requestAnimationFrame(tick);
+}
+function clearBox() { box.style.transition = ''; box.style.transform = ''; toggled = false; }
+function play() {
+  const r = refreshCode();
+  if (!r) return;
+  if (anim) anim.cancel();
+  clearBox();
+  try { anim = box.animate(r.kf, { ...r.c }); } catch (e) { $('err').textContent = e.message; anim = null; return; }
+  anim.onfinish = tick;
+  tick();
+}
+function transitionDemo() {
+  const r = refreshCode();
+  if (!r) return;
+  if (anim) { anim.cancel(); anim = null; tick(); }
+  toggled = !toggled;
+  box.style.transition = 'transform ' + r.c.duration + 'ms ' + r.c.easing + ' ' + r.c.delay + 'ms';
+  box.style.transform = toggled ? 'translateX(100px) rotate(90deg)' : 'none';
+  $('css').textContent = '.box {\n  transition: transform ' + r.c.duration + 'ms ' + r.c.easing + ' ' + r.c.delay + 'ms;\n}\n.box.on {\n  transform: translateX(100px) rotate(90deg);\n}\n\n/* tap “Try as transition” again to toggle the .on class */';
+}
+function act(name) {
+  if (!anim) play();
+  if (!anim) return;
+  try {
+    if (name === 'rate') anim.updatePlaybackRate(anim.playbackRate === 2 ? 1 : 2);
+    else anim[name]();
+  } catch (e) { $('err').textContent = e.message; }
+  tick();
+}
+function applyTry(x) {
+  if (x.act) { act(x.act); }
+  else {
+    $('kf').value = JSON.stringify(x.kf || DEFAULT_KF, null, 1);
+    setOpts(x.o || {});
+    if (x.trans) transitionDemo(); else play();
+    if (x.pauseAt) setTimeout(() => { if (anim) { anim.pause(); tick(); } }, x.pauseAt);
+  }
+  $('play').scrollIntoView({ behavior: 'smooth' });
+}
+$('bPlay').onclick = play;
+$('bPause').onclick = () => { if (!anim) return play(); if (anim.playState === 'paused') anim.play(); else anim.pause(); tick(); };
+$('bRev').onclick = () => { if (!anim) play(); if (anim) { anim.reverse(); tick(); } };
+$('bReset').onclick = () => { if (anim) anim.cancel(); anim = null; clearBox(); tick(); };
+$('bTrans').onclick = transitionDemo;
+['kf', 'dur', 'delay', 'iter', 'dir', 'fill', 'ease'].forEach((id) => $(id).addEventListener('input', refreshCode));
+$('kf').value = JSON.stringify(DEFAULT_KF, null, 1);
+setOpts({});
+refreshCode();
+
+/* ---------- notes ---------- */
+function noteBox(path, block) {
+  const key = path.join(SEP);
+  const wrap = el('div', 'info');
+  const ta = el('textarea');
+  ta.placeholder = 'Notes for ' + key;
+  ta.value = notes[key] || '';
+  ta.dataset.key = key;
+  const row = el('div', 'row');
+  const btn = el('button', '', 'Save note');
+  const add = el('button', '', 'Add reference to notes');
+  const msg = el('span', 'msg');
+  btn.onclick = () => {
+    const v = ta.value.trim();
+    if (v) notes[key] = v; else delete notes[key];
+    msg.textContent = persist() ? (v ? 'Saved' : 'Cleared') : 'Storage is unavailable, so this note lasts only until you close the page';
+    renderIndex();
+  };
+  add.onclick = () => {
+    ta.value = (ta.value ? ta.value + '\n\n' : '') + block;
+    msg.textContent = 'Added. Tap Save note to keep it.';
+  };
+  row.append(btn, add, msg);
+  wrap.append(ta, row);
+  return wrap;
+}
+
+function info(path, entry) {
+  const cat = CATS[path[0]];
+  if (path.length === 1) {
+    const text = cat.blurb + '\n' + cat.items.length + ' entries';
+    return [el('div', 'type', text), noteBox(path, path.join(SEP) + '\n' + text)];
+  }
+  const it = entry.it;
+  const url = 'https://developer.mozilla.org/en-US/search?q=' + encodeURIComponent(it.q || it.t);
+  const head = [it.t + '  ·  ' + it.n, it.d].concat(it.ex ? ['', 'Example:', it.ex] : []).join('\n');
+  const out = [el('div', 'type', head)];
+  if (hasTry(it)) {
+    const actions = el('div', 'row');
+    const tryBtn = el('button', '', 'Try it');
+    tryBtn.onclick = () => applyTry(it);
+    actions.append(tryBtn);
+    out.push(actions);
+  }
+  const refs = el('div', 'row');
+  const a = el('a', '', 'MDN search');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  refs.append(a);
+  out.push(refs, noteBox(path, [path.join(SEP), head, 'MDN: ' + url].join('\n')));
+  return out;
+}
+
+/* ---------- dropdown levels ---------- */
+const levels = [];
+const levelsEl = $('levels');
+function itemsFor(path) {
+  if (!path.length) return Object.keys(CATS).map((name) => ({ name }));
+  if (path.length === 1) return CATS[path[0]].items.map((it) => ({ name: it.t, label: it.t + '  ·  ' + it.n, it }));
+  return null;
+}
+function addLevel(parentPath) {
+  const depth = levels.length;
+  const items = itemsFor(parentPath);
+  const card = el('div', 'card');
+  const select = el('select');
+  const detail = el('div', 'info');
+  const L = { card, select, detail, parentPath, items };
+  card.append(el('div', 'path', parentPath.length ? parentPath.join(SEP) + ' →' : 'Choose a type →'), select, detail);
+  select.append(new Option('Choose one…', ''));
+  items.forEach((i) => select.append(new Option(i.label || i.name, i.name)));
+  select.onchange = () => choose(depth, select.value);
+  levels.push(L);
+  levelsEl.append(card);
+}
+function choose(depth, name) {
+  while (levels.length > depth + 1) levels.pop().card.remove();
+  const L = levels[depth];
+  L.detail.replaceChildren();
+  if (!name) return;
+  try {
+    const path = [...L.parentPath, name];
+    L.detail.append(...info(path, L.items.find((i) => i.name === name)));
+    if (itemsFor(path)) addLevel(path);
+  } catch (e) {
+    L.detail.append(el('div', 'type', 'Couldn’t open this one: ' + clip(String((e && e.message) || e), 200)));
+  }
+}
+function jump(path) {
+  levels.splice(0).forEach((L) => L.card.remove());
+  addLevel([]);
+  for (let i = 0; i < path.length; i++) {
+    const L = levels[i];
+    if (!L) break;
+    L.select.value = path[i];
+    if (L.select.value !== path[i]) break;
+    choose(i, path[i]);
+  }
+  levelsEl.scrollIntoView({ behavior: 'smooth' });
+}
+function renderIndex() {
+  const rows = Object.keys(notes).sort().map((k) => {
+    const row = el('div', 'note-row');
+    const main = el('div', 'grow');
+    const go = el('button', 'jump', k);
+    go.onclick = () => jump(k.split(SEP));
+    main.append(go, el('div', 'msg', clip(notes[k], 120)));
+    const del = el('button', '', 'Delete');
+    del.onclick = () => {
+      delete notes[k];
+      persist();
+      levelsEl.querySelectorAll('textarea').forEach((t) => { if (t.dataset.key === k) t.value = ''; });
+      renderIndex();
+    };
+    row.append(main, del);
+    return row;
+  });
+  $('index').replaceChildren(...(rows.length ? rows : [el('p', '', 'No saved notes yet.')]));
+}
+
+addLevel([]);
+renderIndex();
+</script>
+</body>
+</html>
