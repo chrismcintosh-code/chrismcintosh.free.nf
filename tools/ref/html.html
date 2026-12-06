@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HTML toolbox</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --text: #1c2233; --muted: #5d667d; --line: #d9deea; --btn: #e8ecf5;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  }
+  :root[data-theme="dark"] { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  p { margin: 0.25rem 0; color: var(--muted); }
+  a { color: inherit; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.5rem; }
+  .path { font: 13px ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  select, input, textarea { width: 100%; box-sizing: border-box; font: 16px ui-monospace, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  select { font-family: system-ui, sans-serif; }
+  textarea { min-height: 5rem; resize: vertical; }
+  #src { min-height: 10rem; font-size: 13px; }
+  button { font: inherit; background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+  .info { display: grid; gap: 0.5rem; }
+  .type { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .msg { color: var(--muted); font-size: 0.85rem; }
+  #pv { border: 1px solid var(--line); border-radius: 8px; min-height: 4rem; overflow: hidden; }
+  .note-row { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; min-width: 0; }
+  .jump { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>HTML toolbox</h1>
+    <p>Write HTML and see it render live, then browse elements and attributes by type. Notes save to this browser’s local storage. Scripts and inline event handlers are removed from the preview.</p>
+  </header>
+
+  <section class="card" id="play">
+    <h2>Play area</h2>
+    <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="row"><button id="bClear">Clear</button><button id="bSample">Sample page</button><span class="msg" id="count"></span></div>
+    <div id="pv"></div>
+  </section>
+
+  <div id="levels" style="display:grid;gap:1rem"></div>
+
+  <section class="card">
+    <h2>Saved notes</h2>
+    <div id="index"></div>
+  </section>
+</main>
+<script>
+const NOTES_KEY = 'htmlbox:notes';
+const SEP = ' › ';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { notes = {}; }
+function persist() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const clip = (s, n = 400) => (s.length > n ? s.slice(0, n) + '…' : s);
+
+/* ---------- reference data ---------- */
+// H(token, name, description, example, extras). extras: pv:false (example can’t render in the preview), q (MDN search text).
+const H = (t, n, d, ex, x = {}) => ({ t, n, d, ex, ...x });
+const PIC = `<img alt="Blue rectangle" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='%233b6df0'/%3E%3C/svg%3E">`;
+
+const CATS = {
+  'Document structure': { sfx: ' element', blurb: 'Elements that set up the page and its head. Only <style> shows in the preview.', items: [
+    H('<html>', 'Root element', 'The root of the page. Set lang here for screen readers and translation.', '<html lang="en">\n  …\n</html>', { pv: false }),
+    H('<head>', 'Document head', 'Holds metadata, the title and links to styles and scripts. Nothing in it is shown on the page.', '<head>\n  <meta charset="utf-8">\n  <title>My page</title>\n</head>', { pv: false }),
+    H('<title>', 'Page title', 'Sets the tab and bookmark title. Every page needs exactly one.', '<title>My page</title>', { pv: false }),
+    H('<meta>', 'Metadata', 'Declares the character set, viewport, description and other page information.', '<meta name="viewport" content="width=device-width, initial-scale=1">', { pv: false }),
+    H('<link>', 'External resource link', 'Connects the page to a resource, most often a stylesheet or icon.', '<link rel="stylesheet" href="styles.css">', { pv: false }),
+    H('<script>', 'Script', 'Embeds or loads JavaScript. Scripts don’t run in the preview here.', '<script src="app.js" defer><\/script>', { pv: false }),
+    H('<style>', 'Inline CSS', 'Holds CSS rules for the page. This one works in the preview.', '<style>\n  h1 { color: tomato; }\n</style>\n<h1>Styled heading</h1>'),
+  ] },
+  'Sections and layout': { sfx: ' element', blurb: 'Semantic containers that give a page its structure.', items: [
+    H('<header>', 'Header', 'Introductory content for a page or section, such as a logo and navigation.', '<header>\n  <h1>My site</h1>\n</header>'),
+    H('<nav>', 'Navigation', 'A block of major navigation links.', '<nav>\n  <a href="#">Home</a> |\n  <a href="#">About</a>\n</nav>'),
+    H('<main>', 'Main content', 'The unique main content of the page. Use only one.', '<main>\n  <p>Main content</p>\n</main>'),
+    H('<section>', 'Section', 'A themed grouping of content, usually with its own heading.', '<section>\n  <h2>Features</h2>\n  <p>Details here.</p>\n</section>'),
+    H('<article>', 'Article', 'Self-contained content that makes sense on its own, like a post or card.', '<article>\n  <h2>Post title</h2>\n  <p>Post body.</p>\n</article>'),
+    H('<aside>', 'Aside', 'Content related to, but separate from, the main flow, such as a sidebar.', '<aside>\n  <p>Related links</p>\n</aside>'),
+    H('<footer>', 'Footer', 'Closing content for a page or section: copyright, links, contact.', '<footer>\n  <small>© 2026 Me</small>\n</footer>'),
+    H('<div>', 'Generic block', 'A container with no meaning of its own. Use it when no semantic element fits.', '<div class="box">Content</div>'),
+  ] },
+  'Text content': { sfx: ' element', blurb: 'Headings, paragraphs and lists.', items: [
+    H('<h1>–<h6>', 'Headings', 'Six levels of headings, from most to least important. Don’t skip levels.', '<h1>Title</h1>\n<h2>Subtitle</h2>\n<h3>Section</h3>', { q: 'heading elements h1 h6' }),
+    H('<p>', 'Paragraph', 'A block of text.', '<p>A short paragraph of text.</p>'),
+    H('<blockquote>', 'Block quote', 'A long quotation from another source.', '<blockquote>\n  Simplicity is prerequisite for reliability.\n</blockquote>'),
+    H('<pre>', 'Preformatted text', 'Keeps spaces and line breaks exactly as written, in a monospace font.', '<pre>line 1\n  line 2 (indented)</pre>'),
+    H('<ul>', 'Unordered list', 'A bulleted list. Each item goes in an <li>.', '<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>'),
+    H('<ol>', 'Ordered list', 'A numbered list. Use the start and reversed attributes to change counting.', '<ol>\n  <li>First</li>\n  <li>Second</li>\n</ol>'),
+    H('<dl>', 'Description list', 'Term and description pairs, using <dt> and <dd>.', '<dl>\n  <dt>HTML</dt>\n  <dd>The structure of a page</dd>\n</dl>'),
+    H('<figure>', 'Figure', 'Self-contained media with an optional <figcaption>.', `<figure>\n  ${PIC}\n  <figcaption>A blue box</figcaption>\n</figure>`),
+    H('<hr>', 'Thematic break', 'A horizontal rule marking a shift of topic.', '<p>Above</p>\n<hr>\n<p>Below</p>'),
+  ] },
+  'Inline text': { sfx: ' element', blurb: 'Elements that mark up words and phrases inside a block.', items: [
+    H('<a>', 'Link', 'Links to another page, a spot on this page, a file or an email address.', '<a href="https://example.com">A link</a>'),
+    H('<strong>', 'Strong importance', 'Marks text of strong importance, shown bold by default.', 'This is <strong>important</strong>.'),
+    H('<em>', 'Emphasis', 'Stresses text, as in spoken emphasis. Shown italic by default.', 'I <em>really</em> mean it.'),
+    H('<code>', 'Code', 'Marks a fragment of computer code, in a monospace font.', 'Run <code>npm install</code> first.'),
+    H('<span>', 'Generic inline', 'A container for inline text with no meaning of its own, useful for styling.', 'A <span style="color: tomato">red</span> word.'),
+    H('<br>', 'Line break', 'Forces a line break inside text.', 'Line one<br>Line two'),
+    H('<mark>', 'Highlight', 'Highlights text that is relevant right now, like a search match.', 'Find the <mark>needle</mark>.'),
+    H('<abbr>', 'Abbreviation', 'Marks an abbreviation. The title attribute shows the full form on hover.', '<abbr title="HyperText Markup Language">HTML</abbr>'),
+    H('<time>', 'Date and time', 'Marks a date or time in a machine-readable form.', '<time datetime="2026-11-21">Nov 21, 2026</time>'),
+    H('<kbd>', 'Keyboard input', 'Marks text the user types or a key to press.', 'Press <kbd>Ctrl</kbd> + <kbd>C</kbd>'),
+    H('<sub>, <sup>', 'Subscript and superscript', 'Lowers or raises text, as in H₂O or x².', 'H<sub>2</sub>O and x<sup>2</sup>', { q: 'sub sup elements' }),
+  ] },
+  'Forms': { sfx: ' element', blurb: 'Elements for collecting input. Submitting is disabled in the preview.', items: [
+    H('<form>', 'Form', 'Groups controls that are submitted together to an action URL.', '<form action="#">\n  <input name="q">\n  <button>Go</button>\n</form>'),
+    H('<label>', 'Label', 'Names a control. Tapping the label focuses it, and screen readers read it.', '<label>Name <input name="name"></label>'),
+    H('<input>', 'Input', 'A control whose behavior depends on its type attribute.', '<input name="q" placeholder="Search…">'),
+    H('<button>', 'Button', 'A clickable button. Inside a form it submits by default; use type="button" to avoid that.', '<button type="button">Click me</button>'),
+    H('<select>', 'Dropdown', 'A dropdown list of <option> choices.', '<select>\n  <option>One</option>\n  <option>Two</option>\n</select>'),
+    H('<textarea>', 'Multi-line text', 'A text box for longer input.', '<textarea rows="3">Type here</textarea>'),
+    H('<fieldset>', 'Field group', 'Groups related controls, named by a <legend>.', '<fieldset>\n  <legend>Contact</legend>\n  <input placeholder="Email">\n</fieldset>'),
+    H('<datalist>', 'Suggestions', 'Offers autocomplete suggestions for an input via its list attribute.', '<input list="fruit">\n<datalist id="fruit">\n  <option value="Apple">\n  <option value="Banana">\n</datalist>'),
+    H('<progress>, <meter>', 'Progress and gauge', 'progress shows task completion; meter shows a value within a known range.', '<progress value="40" max="100"></progress>\n<meter value="0.7">70%</meter>', { q: 'progress meter elements' }),
+  ] },
+  'Input types': { sfx: '', blurb: 'Values of the type attribute on <input>. They change the control and the keyboard on phones.', items: [
+    H('type="text"', 'Text', 'A single line of text. This is the default.', '<input type="text" placeholder="Your name">', { q: 'input type text' }),
+    H('type="email"', 'Email', 'Text that must look like an email address, with an email keyboard on phones.', '<input type="email" placeholder="you@example.com">', { q: 'input type email' }),
+    H('type="password"', 'Password', 'Hides what is typed.', '<input type="password" placeholder="Password">', { q: 'input type password' }),
+    H('type="number"', 'Number', 'A numeric field with optional min, max and step.', '<input type="number" min="0" max="10" value="3">', { q: 'input type number' }),
+    H('type="range"', 'Slider', 'A slider for choosing a number in a range.', '<input type="range" min="0" max="100" value="40">', { q: 'input type range' }),
+    H('type="checkbox"', 'Checkbox', 'An on or off toggle. Several can be chosen at once.', '<label><input type="checkbox" checked> Subscribe</label>', { q: 'input type checkbox' }),
+    H('type="radio"', 'Radio button', 'One choice from a group that shares the same name.', '<label><input type="radio" name="size" checked> Small</label>\n<label><input type="radio" name="size"> Large</label>', { q: 'input type radio' }),
+    H('type="date"', 'Date', 'A date picker.', '<input type="date" value="2026-11-21">', { q: 'input type date' }),
+    H('type="color"', 'Color', 'A color picker.', '<input type="color" value="#3b6df0">', { q: 'input type color' }),
+    H('type="file"', 'File', 'Lets the user pick files to upload.', '<input type="file">', { q: 'input type file' }),
+  ] },
+  'Media and embeds': { sfx: ' element', blurb: 'Images, audio, video and other embedded content. Remote files can’t load in the preview, so some examples show markup only.', items: [
+    H('<img>', 'Image', 'Shows an image. Always give it descriptive alt text.', PIC),
+    H('<picture>', 'Responsive image', 'Offers different image files for different screens or formats.', '<picture>\n  <source srcset="wide.webp" media="(min-width: 800px)">\n  <img src="small.jpg" alt="Description">\n</picture>', { pv: false }),
+    H('<video>', 'Video', 'Embeds a video player.', '<video src="clip.mp4" controls width="320"></video>', { pv: false }),
+    H('<audio>', 'Audio', 'Embeds an audio player.', '<audio src="song.mp3" controls></audio>', { pv: false }),
+    H('<iframe>', 'Inline frame', 'Embeds another page inside this one.', '<iframe src="https://example.com" title="Example" width="300" height="200"></iframe>', { pv: false }),
+    H('<canvas>', 'Canvas', 'A blank bitmap area drawn on with JavaScript.', '<canvas width="160" height="60" style="border: 1px solid gray"></canvas>'),
+  ] },
+  'Tables': { sfx: ' element', blurb: 'Tabular data. Don’t use tables for page layout.', items: [
+    H('<table>', 'Table', 'Wraps rows and columns of data.', '<table border="1">\n  <tr><th>Name</th><th>Score</th></tr>\n  <tr><td>Ana</td><td>9</td></tr>\n  <tr><td>Ben</td><td>7</td></tr>\n</table>'),
+    H('<caption>', 'Caption', 'A title for the table, placed first inside it.', '<table border="1">\n  <caption>Scores</caption>\n  <tr><td>Ana</td><td>9</td></tr>\n</table>'),
+    H('<thead>, <tbody>', 'Header and body groups', 'Group header rows and body rows so they can be styled or scrolled separately.', '<table border="1">\n  <thead><tr><th>Name</th></tr></thead>\n  <tbody><tr><td>Ana</td></tr></tbody>\n</table>', { q: 'thead tbody elements' }),
+    H('<th>', 'Header cell', 'A header for a row or column. Use scope to say which.', '<table border="1">\n  <tr><th scope="col">Name</th><th scope="col">Score</th></tr>\n</table>'),
+    H('<td colspan>', 'Cell spanning columns', 'colspan and rowspan let a cell cover several columns or rows.', '<table border="1">\n  <tr><td colspan="2">Wide cell</td></tr>\n  <tr><td>A</td><td>B</td></tr>\n</table>', { q: 'td colspan attribute' }),
+  ] },
+  'Interactive elements': { sfx: ' element', blurb: 'Built-in widgets that need no JavaScript.', items: [
+    H('<details>', 'Disclosure', 'A show-and-hide widget. The <summary> is the always-visible label.', '<details open>\n  <summary>More info</summary>\n  <p>Hidden until opened.</p>\n</details>'),
+    H('<dialog>', 'Dialog', 'A dialog box. The open attribute shows it; JavaScript can open it as a modal.', '<dialog open>\n  <p>Hello from a dialog</p>\n</dialog>'),
+    H('popover', 'Popover attribute', 'Turns any element into a popover that a button can open, with no JavaScript.', '<button popovertarget="tip">Show tip</button>\n<div id="tip" popover>A popover</div>', { q: 'popover attribute' }),
+  ] },
+  'Attributes': { sfx: ' attribute', blurb: 'Attributes you can put on many elements.', items: [
+    H('class', 'Class', 'Names one or more groups an element belongs to, mainly for CSS and JavaScript.', '<p class="note big">Classes</p>\n<style>.big { font-size: 1.5rem; }</style>'),
+    H('id', 'ID', 'A unique name for an element on the page. Links can jump to it with #id.', '<a href="#target">Jump</a>\n<p id="target">Target</p>'),
+    H('style', 'Inline style', 'Applies CSS directly to one element.', '<p style="color: tomato; font-weight: bold">Styled</p>'),
+    H('hidden', 'Hidden', 'Hides the element from view and from assistive technology.', '<p>Visible</p>\n<p hidden>Hidden</p>'),
+    H('data-*', 'Custom data attributes', 'Store your own values on an element, readable from CSS and JavaScript.', '<p data-id="42" data-state="new">Has data</p>', { q: 'data-* attributes' }),
+    H('contenteditable', 'Editable content', 'Lets the user edit the element’s content directly.', '<p contenteditable>Click and edit me</p>'),
+    H('tabindex', 'Tab order', 'Makes an element focusable or changes its keyboard order. Use 0 or -1.', '<div tabindex="0" style="border: 1px solid gray">Focusable</div>'),
+    H('title', 'Title tooltip', 'Advisory text, usually shown as a tooltip on hover.', '<span title="I am a tooltip">Hover me</span>'),
+    H('href', 'Link target', 'Where a link goes: a URL, #section, mailto: or tel: address.', '<a href="mailto:me@example.com">Email me</a>'),
+    H('target, rel', 'Open in a new tab', 'target="_blank" opens a new tab; rel="noopener" keeps the new page from controlling this one.', '<a href="https://example.com" target="_blank" rel="noopener">New tab</a>', { q: 'a target rel attributes' }),
+    H('required, disabled', 'Form states', 'required blocks an empty submit; disabled makes a control unusable and unsubmitted.', '<input required placeholder="Required">\n<input disabled placeholder="Disabled">', { q: 'required disabled attributes' }),
+    H('placeholder', 'Placeholder', 'Hint text shown in an empty field. It doesn’t replace a label.', '<input placeholder="e.g. Ana">'),
+  ] },
+  'Accessibility': { sfx: ' attribute', blurb: 'Attributes that help screen readers and other assistive technology.', items: [
+    H('aria-label', 'Accessible name', 'Gives an element a name for assistive technology when there is no visible text.', '<button aria-label="Close">×</button>'),
+    H('role', 'Role', 'Tells assistive technology what an element is. Prefer the matching HTML element when one exists.', '<div role="alert">Saved!</div>'),
+    H('aria-hidden', 'Hide from assistive tech', 'Hides decorative content from screen readers. Never put it on focusable elements.', '<span aria-hidden="true">★</span> Rated 5 stars'),
+  ] },
+};
+
+/* ---------- play area ---------- */
+const SAMPLE = '<style>\n  .card { border: 1px solid #8886; border-radius: 8px; padding: 0.75rem; }\n</style>\n<header>\n  <h1>My page</h1>\n  <nav><a href="#">Home</a> | <a href="#">About</a></nav>\n</header>\n<main>\n  <p>Edit the HTML above and this updates live.</p>\n  <ul>\n    <li>One</li>\n    <li>Two</li>\n  </ul>\n  <div class="card">\n    <h3>A card</h3>\n    <button type="button">Click</button>\n  </div>\n</main>';
+const src = $('src');
+const root = $('pv').attachShadow({ mode: 'open' });
+const base = document.createElement('style');
+base.textContent = ':host { display: block; background: #fff; color: #1c2233; padding: 0.75rem; font: 16px/1.5 system-ui, sans-serif; max-height: 24rem; overflow: auto; } img { max-width: 100%; }';
+const view = document.createElement('div');
+root.append(base, view);
+root.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
+root.addEventListener('submit', (e) => e.preventDefault());
+function render() {
+  const t = document.createElement('template');
+  t.innerHTML = src.value;
+  t.content.querySelectorAll('script').forEach((s) => s.remove());
+  t.content.querySelectorAll('*').forEach((n) => {
+    [...n.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); });
+  });
+  view.replaceChildren(t.content);
+  $('count').textContent = view.querySelectorAll('*').length + ' elements';
+}
+src.addEventListener('input', render);
+$('bClear').onclick = () => { src.value = ''; render(); };
+$('bSample').onclick = () => { src.value = SAMPLE; render(); };
+src.value = SAMPLE;
+render();
+const toPlay = () => $('play').scrollIntoView({ behavior: 'smooth' });
+function tryExample(it) { src.value = it.ex; render(); toPlay(); }
+function insertExample(it) { src.setRangeText(it.ex, src.selectionStart, src.selectionEnd, 'end'); render(); toPlay(); }
+
+/* ---------- notes ---------- */
+function noteBox(path, block) {
+  const key = path.join(SEP);
+  const wrap = el('div', 'info');
+  const ta = el('textarea');
+  ta.placeholder = 'Notes for ' + key;
+  ta.value = notes[key] || '';
+  ta.dataset.key = key;
+  const row = el('div', 'row');
+  const btn = el('button', '', 'Save note');
+  const add = el('button', '', 'Add reference to notes');
+  const msg = el('span', 'msg');
+  btn.onclick = () => {
+    const v = ta.value.trim();
+    if (v) notes[key] = v; else delete notes[key];
+    msg.textContent = persist() ? (v ? 'Saved' : 'Cleared') : 'Storage is unavailable, so this note lasts only until you close the page';
+    renderIndex();
+  };
+  add.onclick = () => {
+    ta.value = (ta.value ? ta.value + '\n\n' : '') + block;
+    msg.textContent = 'Added. Tap Save note to keep it.';
+  };
+  row.append(btn, add, msg);
+  wrap.append(ta, row);
+  return wrap;
+}
+
+function info(path, entry) {
+  const cat = CATS[path[0]];
+  if (path.length === 1) {
+    const text = cat.blurb + '\n' + cat.items.length + ' entries';
+    return [el('div', 'type', text), noteBox(path, path.join(SEP) + '\n' + text)];
+  }
+  const it = entry.it;
+  const q = it.q || it.t.replace(/[<>]/g, '') + cat.sfx;
+  const url = 'https://developer.mozilla.org/en-US/search?q=' + encodeURIComponent(q);
+  const head = [it.t + '  ·  ' + it.n, it.d, '', 'Example:', it.ex].join('\n');
+  const out = [el('div', 'type', head)];
+  if (it.pv !== false) {
+    const actions = el('div', 'row');
+    const tryBtn = el('button', '', 'Try example');
+    tryBtn.onclick = () => tryExample(it);
+    const insBtn = el('button', '', 'Insert at cursor');
+    insBtn.onclick = () => insertExample(it);
+    actions.append(tryBtn, insBtn);
+    out.push(actions);
+  }
+  const refs = el('div', 'row');
+  const a = el('a', '', 'MDN search');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  refs.append(a);
+  out.push(refs, noteBox(path, [path.join(SEP), head, 'MDN: ' + url].join('\n')));
+  return out;
+}
+
+/* ---------- dropdown levels ---------- */
+const levels = [];
+const levelsEl = $('levels');
+function itemsFor(path) {
+  if (!path.length) return Object.keys(CATS).map((name) => ({ name }));
+  if (path.length === 1) return CATS[path[0]].items.map((it) => ({ name: it.t, label: it.t + '  ·  ' + it.n, it }));
+  return null;
+}
+function addLevel(parentPath) {
+  const depth = levels.length;
+  const items = itemsFor(parentPath);
+  const card = el('div', 'card');
+  const select = el('select');
+  const detail = el('div', 'info');
+  const L = { card, select, detail, parentPath, items };
+  card.append(el('div', 'path', parentPath.length ? parentPath.join(SEP) + ' →' : 'Choose a type →'), select, detail);
+  select.append(new Option('Choose one…', ''));
+  items.forEach((i) => select.append(new Option(i.label || i.name, i.name)));
+  select.onchange = () => choose(depth, select.value);
+  levels.push(L);
+  levelsEl.append(card);
+}
+function choose(depth, name) {
+  while (levels.length > depth + 1) levels.pop().card.remove();
+  const L = levels[depth];
+  L.detail.replaceChildren();
+  if (!name) return;
+  try {
+    const path = [...L.parentPath, name];
+    L.detail.append(...info(path, L.items.find((i) => i.name === name)));
+    if (itemsFor(path)) addLevel(path);
+  } catch (e) {
+    L.detail.append(el('div', 'type', 'Couldn’t open this one: ' + clip(String((e && e.message) || e), 200)));
+  }
+}
+function jump(path) {
+  levels.splice(0).forEach((L) => L.card.remove());
+  addLevel([]);
+  for (let i = 0; i < path.length; i++) {
+    const L = levels[i];
+    if (!L) break;
+    L.select.value = path[i];
+    if (L.select.value !== path[i]) break;
+    choose(i, path[i]);
+  }
+  levelsEl.scrollIntoView({ behavior: 'smooth' });
+}
+function renderIndex() {
+  const rows = Object.keys(notes).sort().map((k) => {
+    const row = el('div', 'note-row');
+    const main = el('div', 'grow');
+    const go = el('button', 'jump', k);
+    go.onclick = () => jump(k.split(SEP));
+    main.append(go, el('div', 'msg', clip(notes[k], 120)));
+    const del = el('button', '', 'Delete');
+    del.onclick = () => {
+      delete notes[k];
+      persist();
+      levelsEl.querySelectorAll('textarea').forEach((t) => { if (t.dataset.key === k) t.value = ''; });
+      renderIndex();
+    };
+    row.append(main, del);
+    return row;
+  });
+  $('index').replaceChildren(...(rows.length ? rows : [el('p', '', 'No saved notes yet.')]));
+}
+
+addLevel([]);
+renderIndex();
+</script>
+</body>
+</html>

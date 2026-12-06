@@ -1,0 +1,109 @@
+/* Toolkit animations. Use .animate-NAME (+ modifiers) for entrances and attention seekers, .hover-NAME to play on hover, and .fx-* for card effects.
+   Modifiers: .animate-infinite .animate-fast .animate-slow .animate-slower .animate-delay-1 .. -10 (100ms steps) .animate-ease-linear/in/out/in-out */
+@property --fx-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes tk-fade-in{from{opacity:0}to{opacity:1}}@keyframes tk-fade-out{to{opacity:0}}
+@keyframes tk-fade-in-up{from{opacity:0;transform:translate3d(0,2rem,0)}to{opacity:1;transform:none}}@keyframes tk-fade-in-down{from{opacity:0;transform:translate3d(0,-2rem,0)}to{opacity:1;transform:none}}
+@keyframes tk-fade-in-left{from{opacity:0;transform:translate3d(-2rem,0,0)}to{opacity:1;transform:none}}@keyframes tk-fade-in-right{from{opacity:0;transform:translate3d(2rem,0,0)}to{opacity:1;transform:none}}
+@keyframes tk-zoom-in{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}@keyframes tk-zoom-out{from{opacity:1}to{opacity:0;transform:scale(.4)}}
+@keyframes tk-slide-in-up{from{transform:translate3d(0,100%,0)}to{transform:none}}@keyframes tk-slide-in-down{from{transform:translate3d(0,-100%,0)}to{transform:none}}
+@keyframes tk-slide-in-left{from{transform:translate3d(-100%,0,0)}to{transform:none}}@keyframes tk-slide-in-right{from{transform:translate3d(100%,0,0)}to{transform:none}}
+@keyframes tk-flip-in-x{from{opacity:0;transform:perspective(600px) rotateX(90deg)}to{opacity:1;transform:perspective(600px)}}@keyframes tk-flip-in-y{from{opacity:0;transform:perspective(600px) rotateY(90deg)}to{opacity:1;transform:perspective(600px)}}
+@keyframes tk-rotate-in{from{opacity:0;transform:rotate(-200deg) scale(.5)}to{opacity:1;transform:none}}@keyframes tk-blur-in{from{opacity:0;filter:blur(14px)}to{opacity:1;filter:blur(0)}}
+@keyframes tk-bounce{0%,20%,100%{transform:translateY(0)}40%{transform:translateY(-1.8rem)}60%{transform:translateY(0)}70%{transform:translateY(-.7rem)}80%{transform:translateY(0)}90%{transform:translateY(-.25rem)}}
+@keyframes tk-bounce-in{0%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.08)}70%{transform:scale(.92)}100%{transform:scale(1)}}
+@keyframes tk-pulse{50%{transform:scale(1.08)}}@keyframes tk-flash{50%{opacity:0}}@keyframes tk-float{50%{transform:translateY(-.6rem)}}@keyframes tk-spin{to{transform:rotate(360deg)}}@keyframes tk-ping{75%,100%{transform:scale(2);opacity:0}}
+@keyframes tk-shake{10%,30%,50%,70%,90%{transform:translateX(-8px)}20%,40%,60%,80%{transform:translateX(8px)}}
+@keyframes tk-wobble{15%{transform:translateX(-25%) rotate(-5deg)}30%{transform:translateX(20%) rotate(3deg)}45%{transform:translateX(-15%) rotate(-3deg)}60%{transform:translateX(10%) rotate(2deg)}75%{transform:translateX(-5%) rotate(-1deg)}}
+@keyframes tk-heartbeat{14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.25)}70%{transform:scale(1)}}
+@keyframes tk-rubber-band{30%{transform:scale(1.25,.75)}40%{transform:scale(.75,1.25)}50%{transform:scale(1.15,.85)}65%{transform:scale(.95,1.05)}75%{transform:scale(1.05,.95)}}
+@keyframes tk-swing{20%{transform:rotate(15deg)}40%{transform:rotate(-10deg)}60%{transform:rotate(5deg)}80%{transform:rotate(-5deg)}}
+@keyframes tk-tada{10%,20%{transform:scale(.9) rotate(-3deg)}30%,50%,70%,90%{transform:scale(1.1) rotate(3deg)}40%,60%,80%{transform:scale(1.1) rotate(-3deg)}}
+@keyframes tk-jello{22%{transform:skewX(-12deg) skewY(-12deg)}33%{transform:skewX(6deg) skewY(6deg)}44%{transform:skewX(-3deg) skewY(-3deg)}66%{transform:skewX(.8deg) skewY(.8deg)}}
+@keyframes tk-wiggle{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes fx-spin{to{--fx-angle:360deg}}
+@keyframes fx-gradient{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@keyframes fx-glow{0%,100%{box-shadow:0 0 .5rem var(--fx-color,var(--primary))}50%{box-shadow:0 0 2rem var(--fx-color,var(--primary)),0 0 3.5rem rgb(var(--primary-rgb)/.35)}}
+@keyframes fx-neon{0%,100%{text-shadow:0 0 .3rem currentColor,0 0 1rem var(--fx-color,var(--primary))}50%{text-shadow:0 0 .1rem currentColor,0 0 .4rem var(--fx-color,var(--primary))}}
+@keyframes fx-shine{from{transform:translateX(-150%) skewX(-20deg)}to{transform:translateX(250%) skewX(-20deg)}}
+@keyframes fx-smoke{0%{transform:translate3d(-6%,-4%,0) scale(1) rotate(0)}50%{transform:translate3d(5%,6%,0) scale(1.18) rotate(8deg)}100%{transform:translate3d(-4%,5%,0) scale(1.05) rotate(-6deg)}}
+@keyframes fx-aurora{0%{transform:translate3d(-10%,0,0) rotate(0)}100%{transform:translate3d(10%,-8%,0) rotate(25deg)}}
+@keyframes fx-wave{0%,100%{border-radius:60% 40% 30% 70%/60% 30% 70% 40%}50%{border-radius:30% 60% 70% 40%/50% 60% 30% 60%}}
+
+.animate-fast{--anim-duration:.4s}.animate-slow{--anim-duration:1.6s}.animate-slower{--anim-duration:3s}
+.animate-fade-in{animation-name:tk-fade-in;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-fade-out{animation-name:tk-fade-out;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-fade-in-up{animation-name:tk-fade-in-up;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-fade-in-down{animation-name:tk-fade-in-down;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-fade-in-left{animation-name:tk-fade-in-left;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-fade-in-right{animation-name:tk-fade-in-right;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-zoom-in{animation-name:tk-zoom-in;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-zoom-out{animation-name:tk-zoom-out;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-slide-in-up{animation-name:tk-slide-in-up;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-slide-in-down{animation-name:tk-slide-in-down;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-slide-in-left{animation-name:tk-slide-in-left;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-slide-in-right{animation-name:tk-slide-in-right;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-flip-in-x{animation-name:tk-flip-in-x;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-flip-in-y{animation-name:tk-flip-in-y;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-rotate-in{animation-name:tk-rotate-in;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-blur-in{animation-name:tk-blur-in;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-bounce{animation-name:tk-bounce;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-bounce-in{animation-name:tk-bounce-in;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-pulse{animation-name:tk-pulse;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-flash{animation-name:tk-flash;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-float{animation-name:tk-float;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-spin{animation-name:tk-spin;animation-duration:var(--anim-duration,1s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-ping{animation-name:tk-ping;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-shake{animation-name:tk-shake;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-wobble{animation-name:tk-wobble;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-heartbeat{animation-name:tk-heartbeat;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-rubber-band{animation-name:tk-rubber-band;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-swing{animation-name:tk-swing;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-tada{animation-name:tk-tada;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-jello{animation-name:tk-jello;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-wiggle{animation-name:tk-wiggle;animation-duration:var(--anim-duration,.8s);animation-fill-mode:both;animation-timing-function:ease}
+.animate-spin{animation-timing-function:linear;animation-iteration-count:infinite}.animate-ping{animation-iteration-count:infinite;animation-timing-function:cubic-bezier(0,0,.2,1)}
+.hover-bounce:hover{animation:tk-bounce .8s ease both}
+.hover-pulse:hover{animation:tk-pulse .8s ease both}
+.hover-flash:hover{animation:tk-flash .8s ease both}
+.hover-float:hover{animation:tk-float .8s ease both}
+.hover-shake:hover{animation:tk-shake .8s ease both}
+.hover-wobble:hover{animation:tk-wobble .8s ease both}
+.hover-heartbeat:hover{animation:tk-heartbeat .8s ease both}
+.hover-rubber-band:hover{animation:tk-rubber-band .8s ease both}
+.hover-swing:hover{animation:tk-swing .8s ease both}
+.hover-tada:hover{animation:tk-tada .8s ease both}
+.hover-jello:hover{animation:tk-jello .8s ease both}
+.hover-wiggle:hover{animation:tk-wiggle .8s ease both}
+.animate-infinite{animation-iteration-count:infinite!important}.animate-ease-linear{animation-timing-function:linear!important}.animate-ease-in{animation-timing-function:ease-in!important}.animate-ease-out{animation-timing-function:ease-out!important}.animate-ease-in-out{animation-timing-function:ease-in-out!important}
+.animate-delay-1{animation-delay:100ms!important}.reveal-delay-1{transition-delay:100ms}.animate-delay-2{animation-delay:200ms!important}.reveal-delay-2{transition-delay:200ms}.animate-delay-3{animation-delay:300ms!important}.reveal-delay-3{transition-delay:300ms}.animate-delay-4{animation-delay:400ms!important}.reveal-delay-4{transition-delay:400ms}.animate-delay-5{animation-delay:500ms!important}.reveal-delay-5{transition-delay:500ms}.animate-delay-6{animation-delay:600ms!important}.reveal-delay-6{transition-delay:600ms}.animate-delay-7{animation-delay:700ms!important}.reveal-delay-7{transition-delay:700ms}.animate-delay-8{animation-delay:800ms!important}.reveal-delay-8{transition-delay:800ms}.animate-delay-9{animation-delay:900ms!important}.reveal-delay-9{transition-delay:900ms}.animate-delay-10{animation-delay:1000ms!important}.reveal-delay-10{transition-delay:1000ms}
+.animate-count-2{animation-iteration-count:2!important}.animate-count-3{animation-iteration-count:3!important}.animate-count-4{animation-iteration-count:4!important}.animate-count-5{animation-iteration-count:5!important}
+/* ---- card and element effects: add the class to .card (or anything) ---- */
+.fx-trace-border{--fx-color:var(--primary);--fx-width:2px;--fx-speed:3s;position:relative}
+.fx-trace-border::before{content:"";position:absolute;inset:0;z-index:2;padding:var(--fx-width);border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--fx-angle),transparent 0 65%,var(--fx-color) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:fx-spin var(--fx-speed) linear infinite}
+.fx-trace-hover::before{animation-play-state:paused;opacity:0;transition:opacity .3s}.fx-trace-hover:hover::before{animation-play-state:running;opacity:1}
+.fx-trace-fast{--fx-speed:1.5s}.fx-trace-slow{--fx-speed:6s}.fx-trace-thick{--fx-width:4px}
+.fx-border-draw{--fx-color:var(--primary);--fx-width:2px;background-repeat:no-repeat;background-image:linear-gradient(var(--fx-color),var(--fx-color)),linear-gradient(var(--fx-color),var(--fx-color)),linear-gradient(var(--fx-color),var(--fx-color)),linear-gradient(var(--fx-color),var(--fx-color));background-position:left top,right top,right bottom,left bottom;background-size:0 var(--fx-width),var(--fx-width) 0,0 var(--fx-width),var(--fx-width) 0;transition:background-size .45s var(--ease)}
+.fx-border-draw:hover{background-size:100% var(--fx-width),var(--fx-width) 100%,100% var(--fx-width),var(--fx-width) 100%}
+.fx-smoke{position:relative;isolation:isolate;overflow:hidden;color:#17251c;background:#edf6ec;--fx-smoke-1:#b5dfad;--fx-smoke-2:#b8def0;--fx-smoke-3:#f5e7b0}
+:root[data-theme="dark"] .fx-smoke{color:#fff;background:#0b1020;--fx-smoke-1:#6366f1aa;--fx-smoke-2:#ec4899aa;--fx-smoke-3:#22d3eeaa}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fx-smoke{color:#fff;background:#0b1020;--fx-smoke-1:#6366f1aa;--fx-smoke-2:#ec4899aa;--fx-smoke-3:#22d3eeaa}}
+.fx-smoke::before,.fx-smoke::after{content:"";position:absolute;inset:-30%;z-index:-1;pointer-events:none;filter:blur(40px);opacity:.75;animation:fx-smoke 14s ease-in-out infinite alternate}
+.fx-smoke::before{background:radial-gradient(40% 40% at 25% 30%,var(--fx-smoke-1,#6366f1aa),transparent 70%),radial-gradient(35% 35% at 75% 62%,var(--fx-smoke-2,#ec4899aa),transparent 70%)}
+.fx-smoke::after{background:radial-gradient(45% 45% at 62% 25%,var(--fx-smoke-3,#22d3eeaa),transparent 70%);animation-duration:19s;animation-direction:alternate-reverse}
+.fx-aurora{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#07131f}
+.fx-aurora::before{content:"";position:absolute;inset:-20%;z-index:-1;filter:blur(50px);opacity:.8;background:conic-gradient(from 90deg at 50% 50%,#22d3ee55,#a78bfa66,#34d39955,#22d3ee55);animation:fx-aurora 12s ease-in-out infinite alternate}
+.fx-gradient{background-image:linear-gradient(120deg,var(--fx-1,var(--primary)),var(--fx-2,#ec4899),var(--fx-3,#f59e0b),var(--fx-1,var(--primary)));background-size:300% 300%;animation:fx-gradient 8s ease infinite;color:#fff}
+.fx-glow{--fx-color:var(--primary);animation:fx-glow 2.4s ease-in-out infinite}.fx-glow-static{box-shadow:0 0 1.5rem var(--fx-color,var(--primary))}
+.fx-neon{--fx-color:var(--primary);animation:fx-neon 2s ease-in-out infinite}
+.fx-shine{position:relative;overflow:hidden}.fx-shine::after{content:"";position:absolute;top:0;left:0;width:40%;height:100%;pointer-events:none;background:linear-gradient(90deg,transparent,rgb(255 255 255/.35),transparent);transform:translateX(-150%) skewX(-20deg)}
+.fx-shine:hover::after{animation:fx-shine .9s ease}.fx-shine-auto::after{animation:fx-shine 3s ease-in-out infinite}
+.fx-lift{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}.fx-lift:hover{transform:translateY(-.5rem);box-shadow:var(--shadow-xl)}
+.fx-pop{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}.fx-pop:hover{transform:scale(1.05)}
+.fx-tilt{transition:transform .4s var(--ease)}.fx-tilt:hover{transform:perspective(700px) rotateX(4deg) rotateY(-6deg) scale(1.02)}
+.fx-glass{background:rgb(255 255 255/.14);border:1px solid rgb(255 255 255/.28);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);color:#fff}
+.fx-spotlight{position:relative;overflow:hidden}.fx-spotlight::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(18rem circle at var(--mx,50%) var(--my,50%),rgb(255 255 255/.28),transparent 45%)}.fx-spotlight:hover::before{opacity:1}
+.fx-blob{animation:fx-wave 8s ease-in-out infinite}
+.fx-underline{position:relative;display:inline-block}.fx-underline::after{content:"";position:absolute;left:0;right:0;bottom:-.1em;height:2px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .35s var(--ease)}.fx-underline:hover::after{transform:scaleX(1);transform-origin:left}
+.reveal{opacity:0;transform:translateY(2rem);transition:opacity .7s var(--ease),transform .7s var(--ease)}.reveal.in-view{opacity:1;transform:none}
+.reveal-left{transform:translateX(-2rem)}.reveal-right{transform:translateX(2rem)}.reveal-zoom{transform:scale(.85)}
+@media (prefers-reduced-motion:reduce){[class*="animate-"],[class*="fx-"],[class*="hover-"]:hover{animation:none!important}.reveal{opacity:1;transform:none;transition:none}}

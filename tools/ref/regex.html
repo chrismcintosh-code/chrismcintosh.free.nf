@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Regex toolbox</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --text: #1c2233; --muted: #5d667d; --line: #d9deea; --btn: #e8ecf5; --hit: rgba(252, 163, 17, 0.45);
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  }
+  :root[data-theme="dark"] { --bg: #0f1420; --surface: #181f31; --text: #e8ebf4; --muted: #9aa4bd; --line: #2b3550; --btn: #242d45; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; }
+  h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  p { margin: 0.25rem 0; color: var(--muted); }
+  a { color: inherit; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.5rem; }
+  .path { font: 13px ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  select, input, textarea { width: 100%; box-sizing: border-box; font: 16px ui-monospace, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; }
+  select { font-family: system-ui, sans-serif; }
+  textarea { min-height: 5rem; resize: vertical; }
+  button { font: inherit; background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+  .info { display: grid; gap: 0.5rem; }
+  .type { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .out { font: 14px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; max-height: 12rem; overflow: auto; min-height: 2.5rem; }
+  mark { background: var(--hit); color: inherit; border-radius: 3px; }
+  .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .msg { color: var(--muted); font-size: 0.85rem; }
+  .err { color: #d6455d; font-size: 0.85rem; }
+  .note-row { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; min-width: 0; }
+  .jump { text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Regex toolbox</h1>
+    <p>Test patterns live, then browse regex syntax by type. Notes save to this browser’s local storage. A very heavy pattern can freeze the tab; refresh if that happens.</p>
+  </header>
+
+  <section class="card" id="tester">
+    <h2>Tester</h2>
+    <input id="pat" placeholder="Pattern, without slashes" autocapitalize="off" autocomplete="off" spellcheck="false" value="(\w+)@(\w+)\.com">
+    <div class="row"><span class="msg">Flags</span><input id="flags" style="width:6rem" autocapitalize="off" autocomplete="off" spellcheck="false" value="g"><span class="err" id="err"></span></div>
+    <textarea id="text" placeholder="Test text" spellcheck="false">alice@example.com, bob@test.com</textarea>
+    <input id="repl" placeholder="Replace with (optional), e.g. $2: $1" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <div class="out" id="viz"></div>
+    <div class="type" id="matches"></div>
+    <div class="type" id="replout"></div>
+  </section>
+
+  <div id="levels" style="display:grid;gap:1rem"></div>
+
+  <section class="card">
+    <h2>Saved notes</h2>
+    <div id="index"></div>
+  </section>
+</main>
+<script>
+const NOTES_KEY = 'regexbox:notes';
+const SEP = ' › ';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { notes = {}; }
+function persist() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const clip = (s, n = 400) => (s.length > n ? s.slice(0, n) + '…' : s);
+
+/* ---------- reference data ---------- */
+// P: pattern item (example runs live). C: code item (example result computed from a function).
+const P = (t, n, d, p, f, s, ins) => ({ t, n, d, p, f, s, ins: ins || t });
+const C = (t, n, d, code, fn, q) => ({ t, n, d, code, fn, q });
+
+const CATS = {
+  'Character classes': { blurb: 'Match one character from a kind or set of characters.', items: [
+    P('.', 'Any character', 'Matches any single character except line breaks. Add the s flag to include them.', 'a.c', 'g', 'abc a-c a\nc'),
+    P('\\d', 'Digit', 'Matches one digit, the same as [0-9].', '\\d+', 'g', 'a1b22c333'),
+    P('\\D', 'Non-digit', 'Matches any character that is not a digit.', '\\D+', 'g', 'ab12cd'),
+    P('\\w', 'Word character', 'Matches a letter, digit or underscore: [A-Za-z0-9_].', '\\w+', 'g', 'hi_there, you!'),
+    P('\\W', 'Non-word character', 'Matches anything that \\w does not.', '\\W+', 'g', 'a, b; c'),
+    P('\\s', 'Whitespace', 'Matches a space, tab, line break or other whitespace character.', '\\s+', 'g', 'a  b\tc'),
+    P('\\S', 'Non-whitespace', 'Matches any character that is not whitespace.', '\\S+', 'g', 'one two  three'),
+    P('[abc]', 'Character set', 'Matches any one of the characters inside the brackets.', '[aeiou]', 'g', 'education'),
+    P('[^abc]', 'Negated set', 'Matches any one character that is not inside the brackets.', '[^aeiou]+', 'g', 'education'),
+    P('[a-z]', 'Range', 'Inside a set, a hyphen between two characters matches that whole range.', '[a-c]+', 'g', 'abcdef'),
+  ] },
+  'Anchors and boundaries': { blurb: 'Match a position in the text rather than a character.', items: [
+    P('^', 'Start of input', 'Matches at the start of the text. With the m flag it matches at the start of every line.', '^\\w+', 'gm', 'one two\nthree four'),
+    P('$', 'End of input', 'Matches at the end of the text. With the m flag it matches at the end of every line.', '\\w+$', 'gm', 'one two\nthree four'),
+    P('\\b', 'Word boundary', 'Matches the position between a word character and a non-word character.', '\\bcat\\b', 'g', 'cat concat cat.'),
+    P('\\B', 'Non-word boundary', 'Matches a position that is not a word boundary.', '\\Bcat', 'g', 'cat concat'),
+  ] },
+  'Quantifiers': { blurb: 'Say how many times the previous item can repeat.', items: [
+    P('*', 'Zero or more', 'Repeats the previous item zero or more times.', 'ab*', 'g', 'a ab abbb'),
+    P('+', 'One or more', 'Repeats the previous item one or more times.', 'ab+', 'g', 'a ab abbb'),
+    P('?', 'Optional', 'Makes the previous item optional: zero or one time.', 'colou?r', 'g', 'color colour'),
+    P('{n}', 'Exactly n times', 'Repeats the previous item exactly n times.', '\\d{3}', 'g', '12 1234 123456', '{3}'),
+    P('{n,}', 'n or more times', 'Repeats the previous item at least n times.', '\\d{3,}', 'g', '12 1234 123456', '{3,}'),
+    P('{n,m}', 'Between n and m times', 'Repeats the previous item from n to m times.', '\\d{2,3}', 'g', '1 12 1234', '{2,3}'),
+    P('*?', 'Lazy (non-greedy)', 'Adding ? after a quantifier (*? +? ?? {n,m}?) makes it match as little as possible.', '<.+?>', 'g', '<b>bold</b> <i>it</i>'),
+  ] },
+  'Groups and backreferences': { blurb: 'Group parts of a pattern, capture text, and reuse it.', items: [
+    P('(abc)', 'Capturing group', 'Groups items together and remembers the matched text as $1, $2 and so on.', '(\\d+)-(\\d+)', '', '10-20'),
+    P('(?:abc)', 'Non-capturing group', 'Groups items without remembering the match.', '(?:ab)+', 'g', 'ababab ab'),
+    P('(?<name>abc)', 'Named group', 'Captures the match under a name, available in results and replacements.', '(?<year>\\d{4})-(?<month>\\d{2})', '', '2026-11-20', '(?<name>)'),
+    P('\\1', 'Backreference', 'Matches the same text that capture group 1 matched.', '(\\w)\\1', 'g', 'balloon'),
+    P('\\k<name>', 'Named backreference', 'Matches the same text that the named group matched.', '(?<ch>\\w)\\k<ch>', 'g', 'balloon'),
+    P('a|b', 'Alternation', 'Matches either the pattern before the bar or the pattern after it.', 'cat|dog', 'g', 'cat dog bird'),
+  ] },
+  'Lookaround': { blurb: 'Check what comes before or after without including it in the match.', items: [
+    P('(?=abc)', 'Positive lookahead', 'Matches only when the pattern comes next.', '\\d+(?= dollars)', 'g', '10 dollars 20 euros'),
+    P('(?!abc)', 'Negative lookahead', 'Matches only when the pattern does not come next.', '\\b\\d+\\b(?! dollars)', 'g', '10 dollars 20 euros'),
+    P('(?<=abc)', 'Positive lookbehind', 'Matches only when the pattern comes just before.', '(?<=\\$)\\d+', 'g', '$10 and 20'),
+    P('(?<!abc)', 'Negative lookbehind', 'Matches only when the pattern does not come just before.', '(?<!\\$)\\b\\d+', 'g', '$10 and 20'),
+  ] },
+  'Flags': { blurb: 'Letters after the closing slash that change how the whole pattern behaves. “Add flag” puts the letter in the tester’s Flags box.', items: [
+    P('g', 'Global', 'Finds all matches instead of stopping at the first.', 'a', 'g', 'banana'),
+    P('i', 'Ignore case', 'Letters match in either case.', 'hello', 'gi', 'Hello HELLO'),
+    P('m', 'Multiline', '^ and $ match at the start and end of each line.', '^\\w+', 'gm', 'one\ntwo'),
+    P('s', 'Dot matches newline', 'Lets . match line breaks too.', 'a.b', 's', 'a\nb'),
+    P('u', 'Unicode', 'Treats the pattern as Unicode code points and enables \\p{…} and \\u{…}.', '\\u{1F600}', 'u', '😀'),
+    P('y', 'Sticky', 'Matches only at lastIndex, with no searching ahead.', 'a', 'gy', 'aab'),
+    P('d', 'Indices', 'Adds start and end positions of each match and group to the result as match.indices.', '(a)', 'd', 'banana'),
+    P('v', 'Unicode sets', 'An upgraded u flag that supports set math such as [\\p{L}--[a-z]].', '[\\p{L}--[a-z]]', 'v', 'aBcD'),
+  ] },
+  'Escapes': { blurb: 'Ways to write special, invisible or hard-to-type characters.', items: [
+    P('\\t', 'Tab', 'Matches a tab character.', '\\t', 'g', 'a\tb'),
+    P('\\n', 'Newline', 'Matches a line feed.', '\\n', 'g', 'a\nb'),
+    P('\\r', 'Carriage return', 'Matches a carriage return, often paired with \\n in Windows text.', '\\r', 'g', 'a\r\nb'),
+    P('\\.', 'Escaped special character', 'A backslash makes a special character match literally, as in \\. \\* \\? \\( \\[ and \\\\.', '\\.', 'g', 'a.b.c'),
+    P('\\xHH', 'Hex escape', 'Matches the character with a two-digit hex code.', '\\x41', 'g', 'ABC', '\\x41'),
+    P('\\uHHHH', 'Unicode escape', 'Matches the character with a four-digit hex code.', '\\u00e9', 'g', 'café', '\\u00e9'),
+    P('\\u{H}', 'Code point escape', 'Matches a code point by its hex number. Needs the u or v flag.', '\\u{1F600}', 'u', '😀 :)', '\\u{1F600}'),
+  ] },
+  'Unicode properties': { blurb: 'Match characters by what they are, in any language. These need the u (or v) flag.', items: [
+    P('\\p{L}', 'Any letter', 'Matches a letter from any writing system.', '\\p{L}+', 'gu', 'héllo wörld 123'),
+    P('\\p{Lu}', 'Uppercase letter', 'Matches an uppercase letter.', '\\p{Lu}', 'gu', 'Hello World'),
+    P('\\p{N}', 'Any number', 'Matches a numeric character, including non-ASCII digits.', '\\p{N}+', 'gu', 'abc 123 ٣٤'),
+    P('\\p{P}', 'Punctuation', 'Matches a punctuation character.', '\\p{P}', 'gu', 'Hi, there! (ok)'),
+    P('\\p{Emoji}', 'Emoji', 'Matches an emoji character. Note that plain digits also have this property.', '\\p{Emoji}', 'gu', 'Hi 😀 🎉'),
+    P('\\p{Script=Greek}', 'By script', 'Matches characters from one writing system.', '\\p{Script=Greek}+', 'gu', 'abc αβγ def'),
+    P('\\P{L}', 'Negated property', 'An uppercase P matches anything that does not have the property.', '\\P{L}+', 'gu', 'abc 123 def'),
+  ] },
+  'Methods and properties': { blurb: 'The JavaScript methods that use regular expressions. The example result is computed live.', items: [
+    C('regex.test(str)', 'test()', 'Returns true if the pattern matches anywhere in the string.', "/\\d/.test('a1')", () => /\d/.test('a1'), 'RegExp test method'),
+    C('regex.exec(str)', 'exec()', 'Returns the first match with its groups and index, or null. With g or y it continues from lastIndex.', "/(\\d+)-(\\d+)/.exec('10-20')", () => /(\d+)-(\d+)/.exec('10-20'), 'RegExp exec method'),
+    C('str.match(regex)', 'match()', 'Without g, returns the first match with groups. With g, returns an array of every match.', "'a1b22'.match(/\\d+/g)", () => 'a1b22'.match(/\d+/g), 'String match method'),
+    C('str.matchAll(regex)', 'matchAll()', 'Returns an iterator of every match including groups. The regex must have the g flag.', "[...'a1b22'.matchAll(/\\d+/g)].map(m => m.index)", () => [...'a1b22'.matchAll(/\d+/g)].map((m) => m.index), 'String matchAll method'),
+    C('str.replace(regex, repl)', 'replace()', 'Replaces the first match, or every match when the regex has g.', "'a1b2'.replace(/\\d/g, '#')", () => 'a1b2'.replace(/\d/g, '#'), 'String replace method'),
+    C('str.replaceAll(regex, repl)', 'replaceAll()', 'Replaces every match. A regex argument must have the g flag.', "'a-b-c'.replaceAll(/-/g, '+')", () => 'a-b-c'.replaceAll(/-/g, '+'), 'String replaceAll method'),
+    C('str.split(regex)', 'split()', 'Splits the string at each match.', "'a, b;c'.split(/[,;]\\s*/)", () => 'a, b;c'.split(/[,;]\s*/), 'String split method'),
+    C('str.search(regex)', 'search()', 'Returns the index of the first match, or -1.', "'abc123'.search(/\\d/)", () => 'abc123'.search(/\d/), 'String search method'),
+    C('regex.lastIndex', 'lastIndex', 'Where the next g or y match starts. Reset it to 0 when you reuse a regex.', "const re = /a/g; re.test('aa'); re.lastIndex", () => { const re = /a/g; re.test('aa'); return re.lastIndex; }, 'RegExp lastIndex'),
+    C('new RegExp(src, flags)', 'RegExp constructor', 'Builds a regex from a string. Backslashes must be doubled inside the string.', "new RegExp('\\\\d+', 'g').source", () => new RegExp('\\d+', 'g').source, 'RegExp constructor'),
+  ] },
+  'Replacement patterns': { blurb: 'Special codes you can use in the replacement string of replace() and replaceAll().', items: [
+    C('$1', 'Numbered group', 'Inserts what capture group 1 matched ($2 for group 2, and so on).', "'John Smith'.replace(/(\\w+) (\\w+)/, '$2, $1')", () => 'John Smith'.replace(/(\w+) (\w+)/, '$2, $1'), 'replacement patterns specifying a string as the replacement'),
+    C('$<name>', 'Named group', 'Inserts what the named group matched.', "'2026-11'.replace(/(?<y>\\d+)-(?<m>\\d+)/, '$<m>/$<y>')", () => '2026-11'.replace(/(?<y>\d+)-(?<m>\d+)/, '$<m>/$<y>'), 'replacement patterns specifying a string as the replacement'),
+    C('$&', 'Whole match', 'Inserts the entire matched text.', "'cat'.replace(/a/, '[$&]')", () => 'cat'.replace(/a/, '[$&]'), 'replacement patterns specifying a string as the replacement'),
+    C('$`', 'Text before the match', 'Inserts the part of the string before the match.', "'abc'.replace(/b/, '[$`]')", () => 'abc'.replace(/b/, '[$`]'), 'replacement patterns specifying a string as the replacement'),
+    C("$'", 'Text after the match', 'Inserts the part of the string after the match.', `'abc'.replace(/b/, "[$']")`, () => 'abc'.replace(/b/, "[$']"), 'replacement patterns specifying a string as the replacement'),
+    C('$$', 'Literal dollar sign', 'Inserts a single $ character.', "'cost 5'.replace(/5/, '$$5')", () => 'cost 5'.replace(/5/, '$$5'), 'replacement patterns specifying a string as the replacement'),
+    C('fn(match, ...groups)', 'Replacer function', 'Pass a function instead of a string to compute each replacement.', "'a1b2'.replace(/\\d/g, d => d * 2)", () => 'a1b2'.replace(/\d/g, (d) => d * 2), 'String replace function as replacement'),
+  ] },
+};
+
+const show = (v) => { try { return JSON.stringify(v === undefined ? null : v); } catch (e) { return String(v); } };
+function exampleText(it) {
+  try {
+    if (it.fn) return 'Example: ' + it.code + '\nResult: ' + show(it.fn());
+    const re = new RegExp(it.p, it.f.includes('g') ? it.f : it.f + 'g');
+    const ms = [...it.s.matchAll(re)];
+    const lines = ['Example: /' + it.p + '/' + it.f + ' on ' + show(it.s), 'Matches: ' + (ms.length ? ms.map((m) => show(m[0])).join(', ') : 'none')];
+    if (ms[0] && ms[0].length > 1) lines.push('Groups in first match: ' + show(ms[0].slice(1)));
+    if (ms[0] && ms[0].groups) lines.push('Named groups: ' + show(ms[0].groups));
+    return lines.join('\n');
+  } catch (e) {
+    return 'Example not supported in this browser: ' + e.message;
+  }
+}
+
+/* ---------- tester ---------- */
+const pat = $('pat'), flagsEl = $('flags'), textEl = $('text'), repl = $('repl');
+function run() {
+  const viz = $('viz');
+  viz.replaceChildren();
+  $('matches').textContent = '';
+  $('replout').textContent = '';
+  $('err').textContent = '';
+  const text = textEl.value;
+  let re;
+  try { re = new RegExp(pat.value, flagsEl.value); } catch (e) { $('err').textContent = e.message; viz.textContent = text; return; }
+  if (!pat.value) { viz.textContent = text; return; }
+  const all = re.global ? re : new RegExp(re.source, re.flags + 'g');
+  const ms = [];
+  for (const m of text.matchAll(all)) { ms.push(m); if (ms.length >= 500) break; }
+  let pos = 0;
+  for (const m of ms) {
+    if (!m[0]) continue;
+    viz.append(text.slice(pos, m.index), el('mark', '', m[0]));
+    pos = m.index + m[0].length;
+  }
+  viz.append(text.slice(pos));
+  $('matches').textContent = ms.length
+    ? ms.map((m, i) => '#' + (i + 1) + ' at ' + m.index + ': ' + show(m[0]) + (m.length > 1 ? '   groups: ' + show(m.slice(1)) : '') + (m.groups ? '   named: ' + show(m.groups) : '')).join('\n') + (ms.length >= 500 ? '\n(first 500 shown)' : '')
+    : 'No matches';
+  if (repl.value !== '') $('replout').textContent = 'Replace result:\n' + text.replace(re, repl.value);
+}
+[pat, flagsEl, textEl, repl].forEach((n) => n.addEventListener('input', run));
+const toTester = () => $('tester').scrollIntoView({ behavior: 'smooth' });
+function insertToken(it, isFlag) {
+  if (isFlag) { if (!flagsEl.value.includes(it.t)) flagsEl.value += it.t; }
+  else pat.setRangeText(it.ins, pat.selectionStart, pat.selectionEnd, 'end');
+  run(); toTester();
+}
+function tryExample(it) {
+  pat.value = it.p; flagsEl.value = it.f; textEl.value = it.s; repl.value = '';
+  run(); toTester();
+}
+
+/* ---------- notes ---------- */
+function noteBox(path, block) {
+  const key = path.join(SEP);
+  const wrap = el('div', 'info');
+  const ta = el('textarea');
+  ta.placeholder = 'Notes for ' + key;
+  ta.value = notes[key] || '';
+  ta.dataset.key = key;
+  const row = el('div', 'row');
+  const btn = el('button', '', 'Save note');
+  const add = el('button', '', 'Add reference to notes');
+  const msg = el('span', 'msg');
+  btn.onclick = () => {
+    const v = ta.value.trim();
+    if (v) notes[key] = v; else delete notes[key];
+    msg.textContent = persist() ? (v ? 'Saved' : 'Cleared') : 'Storage is unavailable, so this note lasts only until you close the page';
+    renderIndex();
+  };
+  add.onclick = () => {
+    ta.value = (ta.value ? ta.value + '\n\n' : '') + block;
+    msg.textContent = 'Added. Tap Save note to keep it.';
+  };
+  row.append(btn, add, msg);
+  wrap.append(ta, row);
+  return wrap;
+}
+
+function info(path, entry) {
+  const cat = CATS[path[0]];
+  if (path.length === 1) {
+    const text = cat.blurb + '\n' + cat.items.length + ' entries';
+    return [el('div', 'type', text), noteBox(path, path.join(SEP) + '\n' + text)];
+  }
+  const it = entry.it;
+  const q = it.q || 'regular expression ' + (path[0] === 'Flags' ? it.n.toLowerCase() + ' flag' : it.n.toLowerCase());
+  const url = 'https://developer.mozilla.org/en-US/search?q=' + encodeURIComponent(q);
+  const ex = exampleText(it);
+  const head = it.t + '  ·  ' + it.n + '\n' + it.d + '\n\n' + ex;
+  const out = [el('div', 'type', head)];
+  if (it.p !== undefined) {
+    const actions = el('div', 'row');
+    const tryBtn = el('button', '', 'Try example');
+    tryBtn.onclick = () => tryExample(it);
+    const insBtn = el('button', '', path[0] === 'Flags' ? 'Add flag' : 'Insert into pattern');
+    insBtn.onclick = () => insertToken(it, path[0] === 'Flags');
+    actions.append(tryBtn, insBtn);
+    out.push(actions);
+  }
+  const refs = el('div', 'row');
+  const a = el('a', '', 'MDN search');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  refs.append(a);
+  out.push(refs, noteBox(path, [path.join(SEP), head, 'MDN: ' + url].join('\n')));
+  return out;
+}
+
+/* ---------- dropdown levels ---------- */
+const levels = [];
+const levelsEl = $('levels');
+function itemsFor(path) {
+  if (!path.length) return Object.keys(CATS).map((name) => ({ name }));
+  if (path.length === 1) return CATS[path[0]].items.map((it) => ({ name: it.t, label: it.t + '  ·  ' + it.n, it }));
+  return null;
+}
+function addLevel(parentPath) {
+  const depth = levels.length;
+  const items = itemsFor(parentPath);
+  const card = el('div', 'card');
+  const select = el('select');
+  const detail = el('div', 'info');
+  const L = { card, select, detail, parentPath, items };
+  card.append(el('div', 'path', parentPath.length ? parentPath.join(SEP) + ' →' : 'Choose a type →'), select, detail);
+  select.append(new Option('Choose one…', ''));
+  items.forEach((i) => select.append(new Option(i.label || i.name, i.name)));
+  select.onchange = () => choose(depth, select.value);
+  levels.push(L);
+  levelsEl.append(card);
+}
+function choose(depth, name) {
+  while (levels.length > depth + 1) levels.pop().card.remove();
+  const L = levels[depth];
+  L.detail.replaceChildren();
+  if (!name) return;
+  try {
+    const path = [...L.parentPath, name];
+    L.detail.append(...info(path, L.items.find((i) => i.name === name)));
+    if (itemsFor(path)) addLevel(path);
+  } catch (e) {
+    L.detail.append(el('div', 'type', 'Couldn’t open this one: ' + clip(String((e && e.message) || e), 200)));
+  }
+}
+function jump(path) {
+  levels.splice(0).forEach((L) => L.card.remove());
+  addLevel([]);
+  for (let i = 0; i < path.length; i++) {
+    const L = levels[i];
+    if (!L) break;
+    L.select.value = path[i];
+    if (L.select.value !== path[i]) break;
+    choose(i, path[i]);
+  }
+  levelsEl.scrollIntoView({ behavior: 'smooth' });
+}
+function renderIndex() {
+  const rows = Object.keys(notes).sort().map((k) => {
+    const row = el('div', 'note-row');
+    const main = el('div', 'grow');
+    const go = el('button', 'jump', k);
+    go.onclick = () => jump(k.split(SEP));
+    main.append(go, el('div', 'msg', clip(notes[k], 120)));
+    const del = el('button', '', 'Delete');
+    del.onclick = () => {
+      delete notes[k];
+      persist();
+      levelsEl.querySelectorAll('textarea').forEach((t) => { if (t.dataset.key === k) t.value = ''; });
+      renderIndex();
+    };
+    row.append(main, del);
+    return row;
+  });
+  $('index').replaceChildren(...(rows.length ? rows : [el('p', '', 'No saved notes yet.')]));
+}
+
+run();
+addLevel([]);
+renderIndex();
+</script>
+</body>
+</html>
