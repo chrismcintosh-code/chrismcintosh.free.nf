@@ -48,7 +48,6 @@
       </header>
       
        
-      
       <main class="site-main">
         <div class="fx-smoke p-5 text-center" id="top">
           <h1 class="display-4 animate-fade-in-up">
@@ -67,50 +66,14 @@
           </a>
         </div>
       </main>
+
+      
       <footer class="site-footer bg-body text-body text-center p-4">
         <span class="small">
           Toolkit demo. The footer always sits at the bottom, even on short
           pages.</span>
       </footer>
   </div>      
-  <script>
-    document
-      .querySelectorAll('.navbar-toggler[data-toggle="collapse"]')
-      .forEach((button) => {
-        const target = document.querySelector(button.getAttribute("data-target"));
-        if (!target) return;
-
-        button.addEventListener("click", () => {
-          const expanded = button.getAttribute("aria-expanded") === "true";
-          button.setAttribute("aria-expanded", String(!expanded));
-          button.setAttribute("aria-label", expanded ? "Menu" : "Close menu");
-          target.classList.toggle("show", !expanded);
-        });
-      });
-
-    const themeButton = document.getElementById("theme-toggle");
-    const themeIcon = document.getElementById("theme-icon");
-    const root = document.documentElement;
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    let isDark =
-      root.getAttribute("data-theme") === "dark" ||
-      (!root.hasAttribute("data-theme") && prefersDark);
-
-    function updateThemeButton() {
-      const nextMode = isDark ? "light" : "dark";
-      const label = `Switch to ${nextMode} mode`;
-      themeIcon.textContent = isDark ? "\u2600\uFE0E" : "\u263D";
-      themeButton.setAttribute("aria-label", label);
-      themeButton.setAttribute("title", label);
-      themeButton.setAttribute("aria-pressed", String(isDark));
-    }
-
-    updateThemeButton();
-    themeButton.addEventListener("click", () => {
-      isDark = !isDark;
-      root.setAttribute("data-theme", isDark ? "dark" : "light");
-      updateThemeButton();
-    });
-  </script>
+  <script src="assets/js/main.js"></script>
 </body>
 </html>

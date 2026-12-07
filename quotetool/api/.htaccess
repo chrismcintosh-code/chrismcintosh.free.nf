@@ -1,0 +1,11 @@
+RewriteEngine On
+RewriteRule ^catalog$          public/catalog.php         [L,QSA]
+RewriteRule ^quote$            public/quote.php           [L,QSA]
+RewriteRule ^custom-request$   public/custom-request.php  [L,QSA]
+RewriteRule ^admin/login$      admin/login.php            [L,QSA]
+RewriteRule ^admin/logout$     admin/logout.php           [L,QSA]
+RewriteRule ^admin/auth$       admin/auth.php             [L,QSA]
+RewriteRule ^admin/items$      admin/items.php            [L,QSA]
+RewriteRule ^admin/bundles$    admin/bundles.php          [L,QSA]
+RewriteRule ^admin/settings$   admin/settings.php         [L,QSA]
+RewriteRule ^admin/history$    admin/history.php          [L,QSA]
